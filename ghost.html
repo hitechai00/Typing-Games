@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghost Typer - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&family=Creepster&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        
+        .game-canvas-container {
+            width: 100%; height: 65vh;
+            background: linear-gradient(to bottom, #020617 0%, #1e293b 100%);
+            border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.8);
+        }
+        
+        .play-overlay {
+            position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(4px);
+        }
+        .play-btn {
+            font-size: 2rem; background: #94a3b8; color: #020617;
+            border: none; border-radius: 50%; width: 80px; height: 80px;
+            cursor: pointer; transition: transform 0.2s;
+            box-shadow: 0 0 20px #94a3b8; margin-top: 20px;
+        }
+        .play-btn:hover { transform: scale(1.1); }
+
+        #end-title { font-family: 'Creepster', cursive; font-size: 6rem; color: #ef4444; margin: 0; display: none; text-shadow: 0 0 20px #ef4444; letter-spacing: 5px; }
+        
+        input#hidden-input { position: absolute; left: -9999px; opacity: 0; }
+        
+        .typing-char.correct { color: #facc15; text-shadow: 0 0 10px #facc15; }
+        .typing-char.error { color: #ef4444; background: rgba(239, 68, 68, 0.4); }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1200px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #94a3b8;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <!-- Theme toggle hidden for ghost typer as it requires extreme dark aesthetics -->
+                <button id="theme-toggle" class="icon-btn" style="display:none;"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 5px; text-shadow: 0 0 15px #94a3b8; font-family: 'Creepster', cursive; letter-spacing:2px;">Ghost Typer <i class="fas fa-ghost" style="color:#94a3b8;"></i></h1>
+                <p style="color: var(--text-secondary);">Words spawn as fading ghosts. Type them before they completely vanish.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Score: <span id="score-display" style="color: #94a3b8;">0</span></div>
+                <div>Lives: <span id="lives-display" style="color: #ef4444;"><i class="fas fa-skull"></i> <i class="fas fa-skull"></i> <i class="fas fa-skull"></i></span></div>
+                <div>High Score: <span id="high-score" style="color: #e2e8f0;">0</span></div>
+            </div>
+        </div>
+
+        <div class="game-canvas-container" id="game-container">
+            <div class="play-overlay" id="play-overlay">
+                <h2 id="end-title">HAUNTED</h2>
+                <div id="end-score" style="color: white; font-size: 1.5rem; margin-top: 10px; display: none;">Final Score: <span>0</span></div>
+                <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+            </div>
+            <canvas id="gameCanvas" style="width: 100%; height: 100%; position: absolute; top:0; left:0;"></canvas>
+        </div>
+        
+        <input type="text" id="hidden-input" autocomplete="off">
+    </div>
+
+    <script>
+        // Profile Setup
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+
+        let difficulty = 'medium';
+        const diffConfig = {
+            easy: { fadeTime: 6000, spawnRate: 3000 },
+            medium: { fadeTime: 3500, spawnRate: 2000 },
+            hard: { fadeTime: 1800, spawnRate: 1000 }
+        };
+
+        function updateHighScoreUI() {
+            let key = 'ghostScore_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) profileData.profiles[currentUser][key] = 0;
+            document.getElementById('high-score').textContent = profileData.profiles[currentUser][key];
+        }
+        updateHighScoreUI();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                difficulty = btn.dataset.diff;
+                updateHighScoreUI();
+            });
+        });
+
+        // Dictionary
+        const dictionary = [
+            "ghost", "spirit", "phantom", "specter", "shadow", "dark", "night", "fear", "dread", "terror",
+            "haunt", "grave", "tomb", "bone", "skull", "blood", "vampire", "curse", "demon", "soul",
+            "abandon", "creepy", "eerie", "fog", "mist", "howl", "scream", "whisper", "chill", "cold",
+            "death", "decay", "moon", "witch", "spell", "panic", "ruin", "ash", "dust", "fade",
+            "spook", "ghoul", "banshee", "wraith", "shade", "poltergeist", "apparition", "vision", "omen"
+        ];
+
+        // Engine
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hiddenInput = document.getElementById('hidden-input');
+        const playBtn = document.getElementById('play-btn');
+        const playOverlay = document.getElementById('play-overlay');
+        const endTitle = document.getElementById('end-title');
+        const endScore = document.getElementById('end-score');
+
+        let isPlaying = false;
+        let score = 0;
+        let lives = 3;
+        
+        let ghosts = [];
+        let particles = [];
+        let backgroundFog = [];
+
+        let lastTime = 0;
+        let spawnTimer = 1000;
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            initFog();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function initFog() {
+            backgroundFog = [];
+            for(let i=0; i<30; i++) {
+                backgroundFog.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: 100 + Math.random() * 200,
+                    vx: (Math.random() - 0.5) * 10, // drifting speed
+                    opacity: 0.05 + Math.random() * 0.1
+                });
+            }
+        }
+        resizeCanvas();
+
+        function spawnGhost() {
+            const word = dictionary[Math.floor(Math.random() * dictionary.length)];
+            ctx.font = "bold 32px 'Fira Code', monospace";
+            const metrics = ctx.measureText(word);
+            
+            // Random position away from edges
+            let x, y, overlap;
+            for(let i=0; i<20; i++) {
+                 x = Math.random() * (canvas.width - metrics.width - 60) + 30;
+                 y = Math.random() * (canvas.height - 80) + 40;
+                 overlap = ghosts.some(g => Math.abs(g.x - x)<100 && Math.abs(g.y - y)<50);
+                 if(!overlap) break;
+            }
+
+            ghosts.push({
+                word: word,
+                typed: "",
+                x: x,
+                y: y,
+                age: 0, // goes up in ms
+                driftY: Math.random() * Math.PI * 2, // smooth bobbing
+                errorTimer: 0
+            });
+        }
+
+        function createBanishExplosion(x, y, w) {
+            for(let i=0; i<30; i++) {
+                particles.push({
+                    x: x + (w/2), y: y - 10,
+                    vx: (Math.random() - 0.5) * 50,
+                    vy: (Math.random() - 0.5) * 50,
+                    life: 1.0,
+                    size: 1 + Math.random()*4,
+                    color: '#f8fafc'
+                });
+            }
+        }
+
+        hiddenInput.addEventListener('input', () => {
+            if (!isPlaying) return;
+            let val = hiddenInput.value.toLowerCase();
+            let typedChar = val.slice(-1);
+
+            let activeGhost = ghosts.find(g => g.typed.length > 0);
+            
+            if (activeGhost) {
+                if (activeGhost.word[activeGhost.typed.length] === typedChar) {
+                    activeGhost.typed += typedChar;
+                    if (activeGhost.typed === activeGhost.word) banishGhost(activeGhost);
+                } else {
+                    activeGhost.errorTimer = 0.2; // 200ms red flash
+                    hiddenInput.value -= typedChar;
+                    navigator.vibrate?.(50);
+                }
+            } else {
+                // Find highest risk ghost (oldest) that starts with char
+                let candidates = ghosts.filter(g => g.word.startsWith(typedChar));
+                if (candidates.length > 0) {
+                    candidates.sort((a,b) => b.age - a.age); // oldest first
+                    candidates[0].typed += typedChar;
+                    if (candidates[0].typed === candidates[0].word) banishGhost(candidates[0]);
+                } else {
+                    hiddenInput.value = "";
+                }
+            }
+        });
+
+        function banishGhost(g) {
+            score += g.word.length * 15;
+            document.getElementById('score-display').textContent = score;
+            
+            ctx.font = "bold 32px 'Fira Code'";
+            createBanishExplosion(g.x, g.y, ctx.measureText(g.word).width);
+            
+            ghosts = ghosts.filter(ghost => ghost !== g);
+            hiddenInput.value = "";
+        }
+
+        function updateLivesUI() {
+            let html = '';
+            for(let i=0; i<3; i++) {
+                if (i < lives) html += '<i class="fas fa-skull" style="color:#ef4444;"></i> ';
+                else html += '<i class="fas fa-skull" style="color:#334155;"></i> ';
+            }
+            document.getElementById('lives-display').innerHTML = html;
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            
+            let key = 'ghostScore_' + difficulty;
+            if (score > profileData.profiles[currentUser][key]) {
+                profileData.profiles[currentUser][key] = score;
+                localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+                updateHighScoreUI();
+            }
+
+            endScore.querySelector('span').textContent = score;
+            endScore.style.display = 'block';
+            endTitle.style.display = 'block';
+            playOverlay.style.display = 'flex';
+            playBtn.innerHTML = '<i class="fas fa-redo"></i>';
+        }
+
+        function gameLoop(time) {
+            let dt = (time - lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1;
+            lastTime = time;
+
+            // Draw Background Gradients & Fog
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            backgroundFog.forEach(f => {
+                f.x += f.vx * dt;
+                if (f.x > canvas.width + f.radius) f.x = -f.radius;
+                if (f.x < -f.radius) f.x = canvas.width + f.radius;
+                
+                let gradient = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
+                gradient.addColorStop(0, `rgba(148, 163, 184, ${f.opacity})`);
+                gradient.addColorStop(1, 'rgba(148, 163, 184, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            if (isPlaying) {
+                spawnTimer -= dt * 1000;
+                if (spawnTimer <= 0) {
+                    spawnGhost();
+                    spawnTimer = diffConfig[difficulty].spawnRate;
+                }
+
+                ctx.font = "bold 32px 'Fira Code', monospace";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "alphabetic";
+
+                for (let i = ghosts.length - 1; i >= 0; i--) {
+                    let g = ghosts[i];
+                    g.age += dt * 1000;
+                    g.driftY += 2 * dt; // bob speed
+                    if (g.errorTimer > 0) g.errorTimer -= dt;
+
+                    let maxAge = diffConfig[difficulty].fadeTime;
+                    let opacity = Math.max(0, 1 - (g.age / maxAge));
+                    
+                    if (opacity <= 0) {
+                        // Ghost Vanished - Lose Life
+                        ghosts.splice(i, 1);
+                        if (g.typed.length > 0) hiddenInput.value = ""; // unlock
+                        lives--;
+                        updateLivesUI();
+                        
+                        // Red screen flash
+                        ctx.fillStyle = 'rgba(239, 68, 68, 0.4)';
+                        ctx.fillRect(0,0, canvas.width, canvas.height);
+                        navigator.vibrate?.(300);
+
+                        if (lives <= 0) gameOver();
+                        continue;
+                    }
+
+                    let currentY = g.y + Math.sin(g.driftY) * 10;
+                    
+                    let curX = g.x;
+                    for(let c=0; c<g.word.length; c++) {
+                        let char = g.word[c];
+                        let w = ctx.measureText(char).width;
+                        
+                        if (g.errorTimer > 0) {
+                            ctx.fillStyle = `rgba(239, 68, 68, ${opacity})`;
+                        } else if (c < g.typed.length) {
+                             ctx.fillStyle = `rgba(250, 204, 21, 1.0)`; // Typed chars stay bright to help focus
+                             ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
+                        } else {
+                             ctx.fillStyle = `rgba(226, 232, 240, ${opacity})`; // Eerie white
+                             ctx.shadowBlur = 0;
+                        }
+                        
+                        ctx.fillText(char, curX, currentY);
+                        curX += w;
+                    }
+                    ctx.shadowBlur = 0; // reset
+                }
+            }
+
+            // Draw Particles
+            for(let i=particles.length-1; i>=0; i--) {
+                let p = particles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                p.life -= dt;
+                if(p.life <= 0) { particles.splice(i, 1); continue; }
+                ctx.fillStyle = `rgba(255, 255, 255, ${p.life})`;
+                ctx.shadowColor = '#fff'; ctx.shadowBlur = 5;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            if (isPlaying || particles.length > 0) requestAnimationFrame(gameLoop);
+            else if (!isPlaying) requestAnimationFrame(gameLoop);
+        }
+
+        document.getElementById('game-container').addEventListener('click', () => { if(isPlaying) hiddenInput.focus(); });
+
+        playBtn.addEventListener('click', () => {
+            playOverlay.style.display = 'none';
+            endTitle.style.display = 'none';
+            endScore.style.display = 'none';
+            score = 0; lives = 3; ghosts = []; particles = [];
+            document.getElementById('score-display').textContent = score;
+            hiddenInput.value = "";
+            updateLivesUI();
+            
+            isPlaying = true;
+            hiddenInput.focus();
+            spawnTimer = 500;
+            if(lastTime === 0) requestAnimationFrame(gameLoop);
+            lastTime = performance.now();
+        });
+
+        requestAnimationFrame(gameLoop); // Background fog
+    </script>
+</body>
+</html>

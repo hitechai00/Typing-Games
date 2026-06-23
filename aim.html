@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aim Practice - TypeFlow</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #0b0f19;
+            color: #fff;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            cursor: none; /* Hide default cursor */
+            user-select: none;
+        }
+
+        /* Go Back Button */
+        .back-btn {
+            position: absolute;
+            top: 20px; left: 20px;
+            z-index: 100;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #8fa3c0;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            display: flex; gap: 8px; align-items: center;
+            transition: all 0.3s ease;
+            cursor: none; /* using our custom crosshair */
+        }
+        .back-btn:hover { 
+            background: rgba(255,255,255,0.1); 
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        /* HUD Stats */
+        .hud {
+            position: absolute;
+            z-index: 10;
+        }
+
+        .left-hud {
+            top: 50%; left: 30px;
+            transform: translateY(-50%);
+            display: flex; flex-direction: column; gap: 20px;
+        }
+        
+        .stat-box {
+            display: flex; flex-direction: column;
+        }
+        .stat-label {
+            font-size: 0.8rem; text-transform: uppercase; color: #8fa3c0; font-weight: 700; letter-spacing: 1px; margin-bottom: 2px;
+        }
+        .stat-val {
+            font-size: 1.8rem; font-weight: 700; color: #60a5fa;
+            text-shadow: 0 0 10px rgba(96,165,250,0.3);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .bottom-hud {
+            bottom: 30px; left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+        .bottom-hud .stat-label { font-size: 1rem; color: #8fa3c0; font-weight: 700; letter-spacing: 2px; margin-top: 5px; }
+        .bottom-hud .stat-val { font-size: 3.5rem; color: #fff; font-weight: 700; text-shadow: 0 0 20px rgba(255,255,255,0.3); font-family: 'Fira Code', monospace; line-height: 1; }
+        .time-display { font-size: 1.2rem; color: #60a5fa; font-weight: 600; font-family: 'Fira Code', monospace; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; gap: 8px;}
+
+        .right-hud {
+            bottom: 30px; right: 30px;
+            display: flex; flex-direction: column; gap: 15px; align-items: flex-end;
+        }
+
+        .restart-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-family: inherit; font-size: 0.85rem;
+            cursor: none;
+            transition: 0.2s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .restart-btn:hover { background: rgba(255,255,255,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .restart-btn kbd {
+            background: #fff; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; font-weight: bold;
+        }
+
+        .weapon-info {
+            display: flex; align-items: center; gap: 15px;
+            font-size: 1.2rem; font-weight: 600; color: #8fa3c0;
+            background: rgba(0,0,0,0.3); padding: 15px 20px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .weapon-icon {
+            font-size: 2.5rem; color: #60a5fa; filter: drop-shadow(0 0 10px rgba(96,165,250,0.4));
+        }
+
+        /* Arena */
+        .arena-wrapper {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 75vmin; height: 75vmin;
+            background: #111827;
+            border-radius: 30px;
+            box-shadow: 0 0 60px rgba(0,0,0,0.6), inset 0 0 40px rgba(0,0,0,0.3);
+            /* Soft glow border */
+            border: 2px solid rgba(96,165,250, 0.2);
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* Corner accents for futuristic look */
+        .arena-wrapper::before, .arena-wrapper::after {
+            content: ''; position: absolute; pointer-events: none;
+        }
+        .arena-wrapper::before {
+            top: 10px; left: 10px; width: 40px; height: 40px;
+            border-top: 3px solid rgba(255,255,255,0.4); border-left: 3px solid rgba(255,255,255,0.4);
+            border-radius: 15px 0 0 0;
+            z-index: 5;
+        }
+        .arena-wrapper::after {
+            bottom: 10px; right: 10px; width: 40px; height: 40px;
+            border-bottom: 3px solid rgba(255,255,255,0.4); border-right: 3px solid rgba(255,255,255,0.4);
+            border-radius: 0 0 15px 0;
+            z-index: 5;
+        }
+
+        /* Simulated 3D depth inside arena */
+        .arena-inner {
+            width: 100%; height: 100%;
+            position: relative;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+            background-size: 8% 8%;
+            box-shadow: inset 0 0 120px #080c14;
+        }
+
+        .target {
+            position: absolute;
+            width: 70px; height: 70px;
+            background-color: rgba(255, 102, 0, 0.2);
+            border: 2px solid #ff6600;
+            box-shadow: 0 0 20px rgba(255, 102, 0, 0.7), inset 0 0 15px rgba(255, 102, 0, 0.5);
+            border-radius: 10px;
+            background-image: linear-gradient(rgba(255,102,0,0.6) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255,102,0,0.6) 1px, transparent 1px);
+            background-size: 14px 14px; /* inner grid */
+            /* Center target anchor */
+            margin-top: -35px; margin-left: -35px;
+            transition: transform 0.05s;
+        }
+        
+        .target::after {
+            content: ''; position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 14px; height: 14px; background: #ff6600; border-radius: 50%;
+            box-shadow: 0 0 10px #ff6600;
+        }
+
+        .target:active { transform: scale(0.85); box-shadow: 0 0 30px #ffaa00; border-color: #ffaa00;}
+
+        /* Animation for spawn/despawn */
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            70% { transform: scale(1.15); opacity: 1; filter: brightness(1.5);}
+            100% { transform: scale(1); opacity: 1; filter: brightness(1);}
+        }
+        .pop-in { animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes shatter {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.8); opacity: 0; filter: brightness(2.5); border-width: 0px;}
+        }
+        .shattering { animation: shatter 0.2s ease-out forwards; pointer-events: none; }
+
+        /* Screen Flash on Shoot */
+        .flash-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(255,255,255,0.04);
+            opacity: 0; pointer-events: none; z-index: 9000;
+            transition: opacity 0.05s;
+        }
+        .flash-active { opacity: 1; }
+
+        /* Custom Crosshair */
+        .crosshair {
+            position: fixed;
+            top: 0; left: 0;
+            width: 30px; height: 30px;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+        }
+        .crosshair-line { position: absolute; background: #00ffcc; box-shadow: 0 0 8px #00ffcc; transition: background 0.1s, box-shadow 0.1s; }
+        /* top */ .crosshair-line:nth-child(1) { top: 0; left: 14px; width: 2px; height: 10px; }
+        /* bottom */ .crosshair-line:nth-child(2) { bottom: 0; left: 14px; width: 2px; height: 10px; }
+        /* left */ .crosshair-line:nth-child(3) { top: 14px; left: 0; width: 10px; height: 2px; }
+        /* right */ .crosshair-line:nth-child(4) { top: 14px; right: 0; width: 10px; height: 2px; }
+        /* center dot */ .crosshair-dot { position: absolute; top: 13px; left: 13px; width: 4px; height: 4px; background: #00ffcc; border-radius: 50%; box-shadow: 0 0 5px #00ffcc; transition: all 0.1s; }
+
+        .shooting .crosshair-line { background: #fff; box-shadow: 0 0 12px #fff; }
+        .shooting .crosshair-dot { background: #ffaa00; box-shadow: 0 0 10px #ffaa00; transform: scale(1.5); }
+
+        /* For full screen toggle */
+        #fullscreen-btn {
+            position: absolute; top: 20px; right: 20px; z-index: 100;
+            background: transparent; border: none; color: #8fa3c0; font-size: 1.5rem;
+            cursor: none; transition: 0.2s;
+        }
+        #fullscreen-btn:hover { color: #fff; transform: scale(1.1); }
+
+        .start-msg {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 1.8rem; color: #8fa3c0; font-weight: 600; pointer-events: none;
+            text-align: center; line-height: 1.5; letter-spacing: 1px;
+        }
+        .start-msg span { display: block; font-size: 1rem; color: #475569; margin-top: 10px; }
+
+        /* === 3D GUN CANVAS === */
+        #gun-canvas {
+            position: fixed;
+            bottom: -60px;
+            right: -60px;
+            width: 680px;
+            height: 520px;
+            pointer-events: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+<body>
+    <a href="games.html" class="back-btn"><i class="fas fa-arrow-left"></i> GAMES</a>
+    <button id="fullscreen-btn"><i class="fas fa-expand"></i></button>
+
+    <div class="flash-overlay" id="flash"></div>
+
+    <div class="hud left-hud">
+        <div class="stat-box">
+            <span class="stat-label">Accuracy</span>
+            <span class="stat-val" id="val-acc">0.00%</span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Kills/Sec</span>
+            <span class="stat-val" id="val-kps">0.00</span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span class="stat-val" id="val-time">00:00</span>
+        </div>
+    </div>
+
+    <div class="hud bottom-hud">
+        <div class="time-display"><i class="fas fa-stopwatch"></i> <span id="val-time-bottom">00:00</span></div>
+        <div class="stat-val" id="val-score">0</div>
+        <div class="stat-label">POINTS</div>
+    </div>
+
+    <div class="hud right-hud">
+        <button class="restart-btn" id="btn-restart">QUICK RESTART <kbd>R</kbd></button>
+        <div class="weapon-info">
+            <div style="text-align: right;">
+                <div style="font-size:0.75rem; letter-spacing:1.5px; color:#8fa3c0; margin-bottom: 2px;">PISTOL</div>
+                <div style="font-size:1.4rem; color:#fff; line-height: 1;">&infin;</div>
+            </div>
+            <i class="fas fa-gun weapon-icon"></i>
+        </div>
+    </div>
+
+    <div class="arena-wrapper">
+        <div class="arena-inner" id="arena">
+            <div class="start-msg" id="start-msg">
+                Click anywhere to begin
+                <span>Test your reflex and precision</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="crosshair" id="crosshair">
+        <div class="crosshair-line"></div>
+        <div class="crosshair-line"></div>
+        <div class="crosshair-line"></div>
+        <div class="crosshair-line"></div>
+        <div class="crosshair-dot"></div>
+    </div>
+
+    <!-- 3D FPS Gun Canvas -->
+    <canvas id="gun-canvas"></canvas>
+
+    <script>
+        // DOM Elements
+        const arena = document.getElementById('arena');
+        const crosshair = document.getElementById('crosshair');
+        const flash = document.getElementById('flash');
+        
+        const elAcc = document.getElementById('val-acc');
+        const elKps = document.getElementById('val-kps');
+        const elTime = document.getElementById('val-time');
+        const elTimeBottom = document.getElementById('val-time-bottom');
+        const elScore = document.getElementById('val-score');
+        const btnRestart = document.getElementById('btn-restart');
+        const btnFullscreen = document.getElementById('fullscreen-btn');
+        const startMsg = document.getElementById('start-msg');
+
+        // State
+        let state = {
+            isPlaying: false,
+            startTime: 0,
+            hits: 0,
+            clicks: 0,
+            score: 0,
+            targetsOnScreen: 0,
+            maxTargets: 3
+        };
+
+        let timerInterval = null;
+
+        // Audio Context setup
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playShootSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            // Pew/Click sound (quick snapping percussive tone)
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(250, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.1);
+            
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playHitSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            // Ding sound (higher pitch, pleasant confirmation)
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1400, audioCtx.currentTime + 0.08);
+            
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        // Custom Cursor
+        document.addEventListener('mousemove', (e) => {
+            crosshair.style.left = e.clientX + 'px';
+            crosshair.style.top = e.clientY + 'px';
+        });
+
+        // Game Loop
+        function startGame() {
+            initAudio();
+            
+            // Clear arena safely except elements that aren't targets if any... actually just innerHTML is fine 
+            // since we're generating targets dynamically.
+            arena.innerHTML = '';
+            
+            state = {
+                isPlaying: true,
+                startTime: performance.now(),
+                hits: 0,
+                clicks: 0,
+                score: 0,
+                targetsOnScreen: 0,
+                maxTargets: 3
+            };
+            
+            updateHUD();
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 100);
+
+            for(let i=0; i<state.maxTargets; i++) {
+                spawnTarget();
+            }
+        }
+
+        function spawnTarget() {
+            if (!state.isPlaying) return;
+            
+            const target = document.createElement('div');
+            target.className = 'target pop-in';
+            
+            // Calculate random position percentage (10% to 90% to avoid edges)
+            const x = Math.floor(Math.random() * 80) + 10;
+            const y = Math.floor(Math.random() * 80) + 10;
+            
+            target.style.left = `${x}%`;
+            target.style.top = `${y}%`;
+            
+            target.addEventListener('mousedown', hitTarget);
+            
+            arena.appendChild(target);
+            state.targetsOnScreen++;
+        }
+
+        function hitTarget(e) {
+            e.stopPropagation(); // Prevent global mousedown from counting as a general miss click
+            if (!state.isPlaying) return;
+
+            initAudio();
+            playHitSound();
+            animateCrosshairShoot();
+            animateGunRecoil();
+            
+            state.hits++;
+            state.clicks++;
+            state.score += 150; // Points per target
+            
+            const tgt = e.target;
+            tgt.removeEventListener('mousedown', hitTarget);
+            tgt.classList.remove('pop-in');
+            tgt.classList.add('shattering');
+            
+            setTimeout(() => {
+                if (tgt.parentNode) tgt.parentNode.removeChild(tgt);
+            }, 200); // Wait for shatter animation
+
+            state.targetsOnScreen--;
+            
+            // Spawn new target after a random delay (between 0.3s and 0.8s) to simulate realism
+            const spawnDelay = Math.random() * 500 + 300;
+            setTimeout(() => spawnTarget(), spawnDelay);
+
+            updateHUD();
+        }
+
+        // Global shoot listener (for misses and starting the game)
+        document.addEventListener('mousedown', (e) => {
+            // Allow native click for UI buttons
+            if (e.target.closest('.back-btn') || e.target.closest('#btn-restart') || e.target.closest('#fullscreen-btn')) return;
+            
+            if (!state.isPlaying) {
+                startGame();
+                return;
+            }
+
+            initAudio();
+            
+            // Stop propagation prevents this from running if a target was clicked directly.
+            // So if this runs, it is definitely a miss.
+            if (!e.target.classList.contains('target')) {
+                state.clicks++;
+                
+                // Penalize score for misses slightly if desired, or just hurt accuracy.
+                state.score = Math.max(0, state.score - 20); 
+                
+                playShootSound();
+                animateCrosshairShoot();
+                animateGunRecoil();
+                
+                // Screen flash barely visible for immersion
+                flash.classList.add('flash-active');
+                setTimeout(() => flash.classList.remove('flash-active'), 40);
+                
+                updateHUD();
+            }
+        });
+
+        function animateCrosshairShoot() {
+            crosshair.classList.add('shooting');
+            setTimeout(() => crosshair.classList.remove('shooting'), 80);
+        }
+
+        // =============================================
+        // THREE.JS 3D GUN
+        // =============================================
+        const gunCanvas = document.getElementById('gun-canvas');
+        const renderer3d = new THREE.WebGLRenderer({ canvas: gunCanvas, alpha: true, antialias: true });
+        renderer3d.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer3d.setSize(680, 520);
+        renderer3d.setClearColor(0x000000, 0);
+        renderer3d.shadowMap.enabled = true;
+
+        const scene3D = new THREE.Scene();
+        const cam3D = new THREE.PerspectiveCamera(46, 680 / 520, 0.1, 50);
+        cam3D.position.set(3.2, 1.6, 6.8);
+        cam3D.lookAt(0, -0.2, 0);
+
+        // Lights
+        scene3D.add(new THREE.AmbientLight(0x1a2233, 3.5));
+        const keyL = new THREE.DirectionalLight(0xddeeff, 4.5);
+        keyL.position.set(5, 9, 7); keyL.castShadow = true;
+        scene3D.add(keyL);
+        const rimL = new THREE.DirectionalLight(0x2244ff, 1.8);
+        rimL.position.set(-5, 0, -3);
+        scene3D.add(rimL);
+        const orangePL = new THREE.PointLight(0xff6600, 5, 3.5);
+        orangePL.position.set(-0.1, 0.0, 1.3);
+        scene3D.add(orangePL);
+        const bluePL = new THREE.PointLight(0x4488ff, 2.5, 3);
+        bluePL.position.set(0.9, 0.3, 1.3);
+        scene3D.add(bluePL);
+
+        // Materials
+        const mMetal  = new THREE.MeshStandardMaterial({ color: 0x1a2030, metalness: 0.95, roughness: 0.12 });
+        const mDark   = new THREE.MeshStandardMaterial({ color: 0x0d1117, metalness: 0.35, roughness: 0.75 });
+        const mGrip   = new THREE.MeshStandardMaterial({ color: 0x090d14, metalness: 0.05, roughness: 0.97 });
+        const mOrange = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff6600, emissiveIntensity: 3, roughness: 0.4 });
+        const mBlue   = new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x60a5fa, emissiveIntensity: 3, roughness: 0.4 });
+        const mBlack  = new THREE.MeshStandardMaterial({ color: 0x020408, metalness: 0, roughness: 1 });
+        const mFlash  = new THREE.MeshBasicMaterial({ color: 0xffdd66, transparent: true, opacity: 0 });
+
+        const gunGroup = new THREE.Group();
+        scene3D.add(gunGroup);
+
+        function addGunPart(geom, mat, x, y, z, rx, ry, rz) {
+            const m = new THREE.Mesh(geom, mat);
+            m.position.set(x, y, z);
+            if (rx !== undefined) m.rotation.set(rx, ry, rz);
+            m.castShadow = true;
+            gunGroup.add(m);
+            return m;
+        }
+        const P = addGunPart;
+
+        // Slide
+        P(new THREE.BoxGeometry(2.9, 0.46, 0.57), mMetal, -0.1, 0.22, 0);
+        P(new THREE.BoxGeometry(1.5, 0.07, 0.22), mDark, -0.05, 0.47, 0);
+        P(new THREE.BoxGeometry(0.55, 0.22, 0.59), mBlack, -0.3, 0.18, 0);
+        // Barrel
+        P(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 16), mMetal, -1.75, 0.22, 0, 0, 0, Math.PI/2);
+        // Muzzle compensator
+        P(new THREE.CylinderGeometry(0.145, 0.145, 0.45, 8), mDark, -2.1, 0.22, 0, 0, 0, Math.PI/2);
+        P(new THREE.CylinderGeometry(0.085, 0.085, 0.47, 16), mBlack, -2.1, 0.22, 0, 0, 0, Math.PI/2);
+        [-0.08, 0.08].forEach(dy => P(new THREE.BoxGeometry(0.46, 0.06, 0.32), mDark, -2.1, 0.22+dy, 0));
+        // Frame
+        P(new THREE.BoxGeometry(2.35, 0.33, 0.54), mMetal, 0.0, -0.155, 0);
+        // Trigger guard
+        P(new THREE.TorusGeometry(0.27, 0.044, 8, 20, Math.PI), mDark, 0.28, -0.42, 0, 0, 0, -Math.PI/2);
+        // Trigger
+        P(new THREE.BoxGeometry(0.07, 0.32, 0.09), mDark, 0.24, -0.47, 0, -0.18, 0, 0);
+        // Grip
+        P(new THREE.BoxGeometry(0.53, 1.14, 0.56), mGrip, 0.88, -0.78, 0, 0.04, 0, 0);
+        P(new THREE.BoxGeometry(0.04, 0.92, 0.44), mGrip, 1.155, -0.77, 0);
+        P(new THREE.BoxGeometry(0.04, 0.92, 0.44), mGrip, 0.605, -0.77, 0);
+        P(new THREE.BoxGeometry(0.08, 1.1, 0.56), new THREE.MeshStandardMaterial({color:0x141c28,metalness:0.3,roughness:0.7}), 1.16, -0.77, 0);
+        P(new THREE.BoxGeometry(0.51, 0.09, 0.56), mDark, 0.88, -1.37, 0);
+        // Rail
+        P(new THREE.BoxGeometry(1.1, 0.14, 0.19), mDark, -0.7, -0.325, 0.2);
+        [-0.98,-0.76,-0.54,-0.32,-0.1].forEach(rx2 => P(new THREE.BoxGeometry(0.042,0.055,0.21), mDark, rx2, -0.4, 0.2));
+        // Weapon light
+        P(new THREE.CylinderGeometry(0.076,0.076,0.56,12), mDark, -1.27,-0.325,0.235, 0,0,Math.PI/2);
+        P(new THREE.CircleGeometry(0.068,12), new THREE.MeshStandardMaterial({color:0xaaddff,emissive:0x6699ff,emissiveIntensity:1.5}), -1.565,-0.325,0.235, 0,Math.PI/2,0);
+        // Serrations
+        [0.44,0.56,0.68,0.80,0.92,1.04].forEach(sx =>
+            P(new THREE.BoxGeometry(0.05,0.47,0.59), new THREE.MeshStandardMaterial({color:0x0c1520,metalness:0.9,roughness:0.15}), sx, 0.22, 0)
+        );
+        // Front sight + dot
+        P(new THREE.BoxGeometry(0.09,0.21,0.11), mDark, -0.82, 0.5, 0);
+        P(new THREE.SphereGeometry(0.037,8,8), new THREE.MeshStandardMaterial({color:0xff3300,emissive:0xff3300,emissiveIntensity:5}), -0.82, 0.525, 0.07);
+        // Rear sight
+        P(new THREE.BoxGeometry(0.24,0.17,0.30), mDark, 1.02, 0.5, 0);
+        P(new THREE.BoxGeometry(0.09,0.13,0.32), mBlack, 1.02, 0.51, 0);
+        // Hammer
+        P(new THREE.BoxGeometry(0.21,0.27,0.19), mDark, 1.11, 0.26, 0);
+        // Controls
+        P(new THREE.BoxGeometry(0.37,0.1,0.08), mDark, 0.42,-0.18,0.295);
+        P(new THREE.CylinderGeometry(0.07,0.07,0.1,8), mDark, 0.62,-0.24,0.295, Math.PI/2,0,0);
+        // Orange accents
+        P(new THREE.BoxGeometry(2.15,0.055,0.58), mOrange, -0.1, 0.02, 0);
+        P(new THREE.TorusGeometry(0.105,0.026,8,20), mOrange, -1.35, 0.22, 0, 0,Math.PI/2,0);
+        P(new THREE.BoxGeometry(0.07,0.62,0.58), mOrange, 0.88,-0.56,0);
+        // Blue LED dots
+        [0.76,0.94,1.12].forEach(bx => P(new THREE.SphereGeometry(0.057,10,10), mBlue, bx, 0.26, 0.295));
+        P(new THREE.TorusGeometry(0.125,0.02,8,20), mBlue, 0.88,-0.92,0.3);
+
+        // Muzzle flash (3D sphere)
+        const flashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28,12,12), mFlash);
+        flashMesh.scale.set(2.4, 0.6, 0.6);
+        flashMesh.position.set(-2.4, 0.22, 0);
+        gunGroup.add(flashMesh);
+
+        // Initial FPS position
+        gunGroup.position.set(0.45, -0.75, 0);
+        gunGroup.rotation.set(0.05, -0.18, 0);
+
+        // Sway
+        let swayTX = 0.05, swayTY = -0.18, swayCX = 0.05, swayCY = -0.18;
+        document.addEventListener('mousemove', (ev) => {
+            const nx = (ev.clientX / window.innerWidth) * 2 - 1;
+            const ny = (ev.clientY / window.innerHeight) * 2 - 1;
+            swayTX = 0.05 + ny * 0.055;
+            swayTY = -0.18 + nx * 0.055;
+        });
+
+        // Recoil
+        let recoilT = 0, isRecoiling = false;
+        function animateGunRecoil() {
+            isRecoiling = true; recoilT = 0;
+            mFlash.opacity = 1;
+            setTimeout(() => { mFlash.opacity = 0; }, 75);
+        }
+
+        // Render loop
+        (function gunRenderLoop() {
+            swayCX += (swayTX - swayCX) * 0.07;
+            swayCY += (swayTY - swayCY) * 0.07;
+            if (isRecoiling) {
+                recoilT += 0.14;
+                const kick = Math.sin(recoilT * Math.PI) * 0.32;
+                gunGroup.rotation.x = swayCX - kick * 0.9;
+                gunGroup.rotation.y = swayCY;
+                gunGroup.position.z = kick * 0.55;
+                if (recoilT >= 1) { isRecoiling = false; gunGroup.position.z = 0; }
+            } else {
+                gunGroup.rotation.x = swayCX;
+                gunGroup.rotation.y = swayCY;
+            }
+            renderer3d.render(scene3D, cam3D);
+            requestAnimationFrame(gunRenderLoop);
+        })();
+
+        function updateTimer() {
+            if (!state.isPlaying) return;
+            const elapsed = (performance.now() - state.startTime) / 1000;
+            
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = Math.floor(elapsed % 60).toString().padStart(2, '0');
+            const timeStr = `${mins}:${secs}`;
+            
+            elTime.innerText = timeStr;
+            elTimeBottom.innerText = timeStr;
+            
+            if (elapsed > 0) {
+                const kps = state.hits / elapsed;
+                elKps.innerText = kps.toFixed(2);
+            }
+        }
+
+        function updateHUD() {
+            elScore.innerText = state.score;
+            
+            const acc = state.clicks > 0 ? (state.hits / state.clicks) * 100 : 0;
+            elAcc.innerText = acc.toFixed(2) + '%';
+        }
+
+        btnRestart.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.isPlaying) startGame();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!state.isPlaying) return;
+            // R to restart
+            if (e.key.toLowerCase() === 'r') {
+                startGame();
+            }
+        });
+
+        // Fullscreen Toggle
+        btnFullscreen.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error: ${err.message}`);
+                });
+                btnFullscreen.innerHTML = '<i class="fas fa-compress"></i>';
+            } else {
+                document.exitFullscreen();
+                btnFullscreen.innerHTML = '<i class="fas fa-expand"></i>';
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                btnFullscreen.innerHTML = '<i class="fas fa-expand"></i>';
+            } else {
+                btnFullscreen.innerHTML = '<i class="fas fa-compress"></i>';
+            }
+        });
+    </script>
+</body>
+</html>

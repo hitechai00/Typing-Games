@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Type Cascade - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        .game-canvas-container { 
+            width: 100%; height: 60vh; 
+            background: rgba(15, 23, 42, 0.95);
+            border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .play-btn {
+            font-size: 2rem; background: var(--primary-color); color: white;
+            border: none; border-radius: 50%; width: 80px; height: 80px;
+            cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+            z-index: 10;
+        }
+        .play-btn:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6); }
+        .pause-btn {
+            position: absolute; top: 15px; right: 15px;
+            font-size: 1.5rem; background: var(--container-bg); color: var(--text-primary);
+            border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; display: none; z-index:10;
+        }
+        #game-over-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 20; color: white;
+        }
+        .game-over-btn {
+            margin-top: 20px; padding: 10px 20px; font-size: 1.2rem; background: var(--primary-color);
+            color: white; border: none; border-radius: 8px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1100px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: var(--primary-color);">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <button id="theme-toggle" class="icon-btn"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 5px;">Type Cascade <i class="fas fa-water" style="color:#38bdf8;"></i></h1>
+                <p style="color: var(--text-secondary);">Type the words before they hit the water.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Score: <span id="current-score" style="color: var(--primary-color);">0</span></div>
+                <div>Combo: <span id="current-combo" style="color: #38bdf8;">1x</span></div>
+                <div>High Score: <span id="high-score" style="color: var(--accent-color);">0</span></div>
+            </div>
+        </div>
+
+        <div class="game-canvas-container" id="game-container">
+            <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+            <button class="pause-btn" id="pause-btn"><i class="fas fa-pause"></i></button>
+            
+            <div id="game-over-screen">
+                <h2 style="font-size: 3rem; margin-bottom: 10px; color: #ef4444;">Game Over</h2>
+                <div style="font-size: 1.5rem;">Final Score: <span id="final-score">0</span></div>
+                <button class="game-over-btn" id="restart-btn">Try Again</button>
+            </div>
+
+            <canvas id="gameCanvas" style="width: 100%; height: 100%; position: absolute; top:0; left:0; cursor: default;"></canvas>
+        </div>
+        
+        <input type="text" id="hidden-input" style="opacity:0; position:absolute; left:-1000px;" autocomplete="off">
+    </div>
+
+    <script>
+        // Theme
+        const root = document.documentElement;
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+
+        // Profile API & Difficulty
+        let difficulty = 'medium';
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+        
+        function updateHighScoreUI() {
+            let key = 'cascadeScore_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) {
+                if (difficulty === 'medium' && profileData.profiles[currentUser].cascadeHighScore) {
+                    profileData.profiles[currentUser][key] = profileData.profiles[currentUser].cascadeHighScore; // migrate
+                } else {
+                    profileData.profiles[currentUser][key] = 0;
+                }
+            }
+            document.getElementById('high-score').textContent = profileData.profiles[currentUser][key];
+        }
+        updateHighScoreUI();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                difficulty = btn.dataset.diff;
+                updateHighScoreUI();
+                resetGame(); // Apply difficulty speed instantly
+            });
+        });
+
+        function saveHighScore(score) {
+            let key = 'cascadeScore_' + difficulty;
+            if (score > profileData.profiles[currentUser][key]) {
+                profileData.profiles[currentUser][key] = score;
+                localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+                document.getElementById('high-score').textContent = score;
+            }
+        }
+
+        // Game Variables
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hiddenInput = document.getElementById('hidden-input');
+        const playBtn = document.getElementById('play-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const restartBtn = document.getElementById('restart-btn');
+
+        let isPlaying = false;
+        let animationId;
+        
+        let score = 0;
+        let combo = 1;
+        let waterHeight = 20;
+        
+        let wordsOnScreen = [];
+        let particles = [];
+        let currentTarget = null; // currently targeted word object
+
+        let baseSpeed = 40;
+        let spawnRate = 2000;
+        let lastTime = 0;
+        let spawnTimer = 0;
+
+        const dictionary = [
+            "ocean", "river", "flow", "stream", "rapid", "tide", "wave", "fluid", "aqua", "deep", 
+            "blue", "splash", "cascade", "ripple", "drop", "surge", "current", "float", "sink", "swim", 
+            "dive", "coral", "reef", "coast", "shore", "beach", "waterfall", "lagoon", "puddle", "rain",
+            "storm", "abyss", "lake", "pond", "creek", "brook", "estuary", "fjord", "glacier", "ice",
+            "mist", "fog", "vapor", "monsoon", "tsunami", "whirlpool", "eddy", "trench", "gulf", "bay",
+            "cove", "harbor", "port", "island", "peninsula", "archipelago", "atoll", "delta", "basin",
+            "channel", "strait", "sound", "inlet", "marsh", "swamp", "bog", "fen", "wetland", "moor",
+            "spring", "geyser", "well", "aquifer", "reservoir", "dam", "canal", "ditch", "trough",
+            "liquid", "melt", "drip", "trickle", "pour", "gush", "spurt", "burst", "flood", "deluge",
+            "torrent", "wash", "soak", "drench", "steep", "submerge", "immerse", "plunge", "wade"
+        ];
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnWord() {
+            const text = dictionary[Math.floor(Math.random() * dictionary.length)];
+            ctx.font = "bold 24px Fira Code";
+            const metrics = ctx.measureText(text);
+            const w = metrics.width;
+            const x = Math.random() * (canvas.width - w - 40) + 20;
+            
+            wordsOnScreen.push({
+                text: text,
+                typed: "",
+                x: x,
+                y: -30,
+                speed: baseSpeed + (Math.random() * 20),
+                width: w,
+                color: '#94a3b8'
+            });
+        }
+
+        function spawnParticles(x, y, color) {
+            for(let i=0; i<15; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 1.0,
+                    color: color
+                });
+            }
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            saveHighScore(score);
+            document.getElementById('final-score').textContent = score;
+            gameOverScreen.style.display = 'flex';
+            pauseBtn.style.display = 'none';
+        }
+
+        const diffConfig = {
+            easy: { baseSpeed: 10, spawnRate: 3500 }, // Very Slow
+            medium: { baseSpeed: 35, spawnRate: 2000 }, // Medium
+            hard: { baseSpeed: 75, spawnRate: 1000 } // Fast
+        };
+
+        function resetGame() {
+            score = 0;
+            combo = 1;
+            waterHeight = 20;
+            wordsOnScreen = [];
+            particles = [];
+            currentTarget = null;
+            baseSpeed = diffConfig[difficulty].baseSpeed;
+            spawnRate = diffConfig[difficulty].spawnRate;
+            hiddenInput.value = "";
+            document.getElementById('current-score').textContent = "0";
+            document.getElementById('current-combo').textContent = "1x";
+            gameOverScreen.style.display = 'none';
+        }
+
+        hiddenInput.addEventListener('input', (e) => {
+            if (!isPlaying) return;
+            const val = hiddenInput.value.toLowerCase();
+            
+            if (val.length === 0) return; // ignore empty (backspace)
+
+            // Find matching word
+            let matchFound = false;
+
+            if (currentTarget) {
+                if (currentTarget.text.startsWith(val)) {
+                    currentTarget.typed = val;
+                    matchFound = true;
+                    if (val === currentTarget.text) {
+                        // Word complete
+                        score += 10 * combo;
+                        combo = Math.min(combo + 0.5, 5);
+                        waterHeight = Math.max(20, waterHeight - 5);
+                        spawnParticles(currentTarget.x + currentTarget.width/2, currentTarget.y, '#38bdf8');
+                        wordsOnScreen = wordsOnScreen.filter(w => w !== currentTarget);
+                        currentTarget = null;
+                        hiddenInput.value = "";
+                        
+                        // Increase difficulty
+                        if (score % 100 === 0) {
+                            baseSpeed += 5;
+                            spawnRate = Math.max(800, spawnRate - 100);
+                        }
+                    }
+                } else {
+                    // Mistake on target
+                    combo = 1;
+                    hiddenInput.value = currentTarget.typed; // lock to previous
+                    canvas.parentElement.style.transform = "translateX(5px)";
+                    setTimeout(()=> canvas.parentElement.style.transform = "none", 50);
+                }
+            } else {
+                // Try to acquire target
+                let possibleTargets = wordsOnScreen.filter(w => w.text.startsWith(val));
+                if (possibleTargets.length > 0) {
+                    // Lock onto lowest one
+                    possibleTargets.sort((a,b) => b.y - a.y);
+                    currentTarget = possibleTargets[0];
+                    currentTarget.typed = val;
+                    currentTarget.color = '#38bdf8'; // highlight
+                    matchFound = true;
+                    
+                    if (val === currentTarget.text) {
+                         // Typed 1-letter word?
+                         score += 10 * combo;
+                         waterHeight = Math.max(20, waterHeight - 5);
+                         wordsOnScreen = wordsOnScreen.filter(w => w !== currentTarget);
+                         currentTarget = null;
+                         hiddenInput.value = "";
+                    }
+                } else {
+                    // No match
+                    combo = 1;
+                    hiddenInput.value = "";
+                     canvas.parentElement.style.transform = "translateX(5px)";
+                    setTimeout(()=> canvas.parentElement.style.transform = "none", 50);
+                }
+            }
+            
+            document.getElementById('current-score').textContent = Math.floor(score);
+            document.getElementById('current-combo').textContent = combo + 'x';
+            if(combo >= 5) document.getElementById('current-combo').style.color = '#f59e0b';
+            else document.getElementById('current-combo').style.color = '#38bdf8';
+        });
+
+        // keep focus
+        canvas.addEventListener('click', () => { if(isPlaying) hiddenInput.focus(); });
+
+        function update(dt) {
+            spawnTimer += dt;
+            if (spawnTimer >= spawnRate) {
+                spawnWord();
+                spawnTimer = 0;
+            }
+
+            // Move words
+            for (let i = wordsOnScreen.length - 1; i >= 0; i--) {
+                let w = wordsOnScreen[i];
+                w.y += w.speed * (dt/1000);
+                
+                if (w.y > canvas.height - waterHeight) { // water line
+                    waterHeight += (canvas.height / 6); // Takes 6 hits to fill the screen
+                    combo = 1;
+                    document.getElementById('current-combo').textContent = combo + 'x';
+                    spawnParticles(w.x + w.width/2, w.y, '#ef4444');
+                    wordsOnScreen.splice(i, 1);
+                    if (currentTarget === w) {
+                        currentTarget = null;
+                        hiddenInput.value = "";
+                    }
+                    if (waterHeight >= canvas.height) {
+                        gameOver();
+                        return;
+                    }
+                }
+            }
+
+            // Move particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= dt/1000;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw combo glow effect
+            if (combo >= 3) {
+                ctx.fillStyle = `rgba(56, 189, 248, ${0.05 * combo})`;
+                ctx.fillRect(0,0, canvas.width, canvas.height);
+            }
+
+            // Draw words
+            ctx.font = "bold 24px Fira Code";
+            ctx.textAlign = "left";
+            for (let w of wordsOnScreen) {
+                // Background
+                ctx.fillStyle = w === currentTarget ? "rgba(56, 189, 248, 0.2)" : "rgba(30,30,30,0.5)";
+                ctx.beginPath();
+                ctx.roundRect(w.x - 10, w.y - 25, w.width + 20, 35, 8);
+                ctx.fill();
+
+                // Text
+                ctx.fillStyle = w.color;
+                ctx.shadowBlur = w === currentTarget ? 10 : 0;
+                ctx.shadowColor = w.color;
+                ctx.fillText(w.text, w.x, w.y);
+                
+                // Typed Text overlay
+                if (w.typed.length > 0) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillText(w.typed, w.x, w.y);
+                }
+                ctx.shadowBlur = 0;
+            }
+
+            // Draw water line
+            ctx.fillStyle = "rgba(56, 189, 248, 0.3)";
+            ctx.fillRect(0, canvas.height - waterHeight, canvas.width, waterHeight);
+
+            // Draw danger visual (red tint at bottom if near death)
+            if (waterHeight > canvas.height / 2) {
+                 ctx.fillStyle = `rgba(239, 68, 68, ${(waterHeight / canvas.height) * 0.4})`;
+                 ctx.fillRect(0, canvas.height - 5, canvas.width, 5);
+            }
+
+            // Draw particles
+            for (let p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        function gameLoop(timestamp) {
+            if (!isPlaying) return;
+            let dt = timestamp - lastTime;
+            lastTime = timestamp;
+            if (dt > 100) dt = 16; // clamp massive lag spikes
+
+            update(dt);
+            draw();
+
+            if (isPlaying) {
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        playBtn.addEventListener('click', () => {
+            playBtn.style.display = 'none';
+            pauseBtn.style.display = 'block';
+            if (waterHeight >= canvas.height) resetGame();
+            lastTime = performance.now();
+            isPlaying = true;
+            hiddenInput.focus();
+            animationId = requestAnimationFrame(gameLoop);
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            playBtn.style.display = 'block';
+            pauseBtn.style.display = 'none';
+            isPlaying = false;
+        });
+
+        restartBtn.addEventListener('click', () => {
+            resetGame();
+            playBtn.style.display = 'none';
+            pauseBtn.style.display = 'block';
+            lastTime = performance.now();
+            isPlaying = true;
+            hiddenInput.focus();
+            animationId = requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>

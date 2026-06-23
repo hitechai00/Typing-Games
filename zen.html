@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zen Garden - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        
+        .game-canvas-container {
+            width: 100%; height: 60vh;
+            background: linear-gradient(180deg, var(--bg-primary) 0%, #dcfce7 100%);
+            border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        [data-theme="dark"] .game-canvas-container {
+            background: linear-gradient(180deg, var(--bg-primary) 0%, #064e3b 100%);
+        }
+        
+        #typing-area {
+            position: absolute; bottom: 20px; width: 80%; background: var(--modal-bg);
+            padding: 15px 25px; border-radius: 12px; border: 1px solid var(--border-color);
+            text-align: center; z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        [data-theme="dark"] #typing-area { background: rgba(15, 23, 42, 0.8); }
+
+        #target-word { font-family: 'Fira Code', monospace; font-size: 2rem; letter-spacing: 2px; color: var(--text-secondary); margin-bottom: 5px; }
+        .typing-char.correct { color: #10b981; }
+        .typing-char.error { color: #ef4444; background: rgba(239, 68, 68, 0.2); }
+        .typing-char.current { border-bottom: 3px solid #10b981; }
+
+        input#hidden-input { position: absolute; left: -9999px; opacity: 0; }
+
+        .play-overlay {
+            position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.4);
+            display: flex; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(3px);
+        }
+        .play-btn {
+            font-size: 2rem; background: #10b981; color: white;
+            border: none; border-radius: 50%; width: 80px; height: 80px;
+            cursor: pointer; transition: transform 0.2s;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+        }
+        .play-btn:hover { transform: scale(1.1); }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1200px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #10b981;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <button id="theme-toggle" class="icon-btn"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 5px;">Zen Garden <i class="fas fa-leaf" style="color:#10b981;"></i></h1>
+                <p style="color: var(--text-secondary);">Type flawlessly to grow your procedural bonsai tree. Mistakes prune it.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Growth Level: <span id="growth-level" style="color: #10b981;">1</span></div>
+                <div>Max Growth: <span id="highest-growth" style="color: #059669;">1</span></div>
+            </div>
+        </div>
+
+        <div class="game-canvas-container" id="game-container">
+            <div class="play-overlay" id="play-overlay">
+                <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+            </div>
+            
+            <canvas id="gameCanvas" style="width: 100%; height: 100%; position: absolute; top:0; left:0;"></canvas>
+            
+            <div id="typing-area" style="display: none;">
+                <div id="target-word"></div>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-top: 5px;">Accuracy is key. Focus on your breathing.</div>
+                <input type="text" id="hidden-input" autocomplete="off">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme logic
+        const root = document.documentElement;
+        let savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            savedTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            root.setAttribute('data-theme', savedTheme);
+            localStorage.setItem('theme', savedTheme);
+            document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+            drawTree(); // Redraw tree with new theme colors
+        });
+
+        // Profile API
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+
+        let difficulty = 'medium';
+        const diffConfig = {
+            easy: { words: ["peace", "calm", "wind", "leaf", "rest", "flow", "sky", "path"], penalty: 1 },
+            medium: { words: ["harmony", "balance", "silence", "breathe", "nature", "growth", "tranquil", "spirit"], penalty: 3 },
+            hard: { words: ["mindfulness", "meditation", "enlightenment", "serenity", "equilibrium", "reflection", "consciousness"], penalty: 5 }
+        };
+
+        function updateHighScoreUI() {
+            let key = 'zenHighScore_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) profileData.profiles[currentUser][key] = 1;
+            document.getElementById('highest-growth').textContent = profileData.profiles[currentUser][key];
+        }
+        updateHighScoreUI();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                difficulty = btn.dataset.diff;
+                updateHighScoreUI();
+                resetGame();
+            });
+        });
+
+        // Game Setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hiddenInput = document.getElementById('hidden-input');
+        const targetWordDiv = document.getElementById('target-word');
+        const playBtn = document.getElementById('play-btn');
+        const playOverlay = document.getElementById('play-overlay');
+        const typingArea = document.getElementById('typing-area');
+
+        let isPlaying = false;
+        let currentWord = "";
+        let typedText = "";
+        let growthLevel = 1;
+        let branches = []; // Store procedural tree data
+        let animationProgress = 0; // Animating growth
+
+        function resizeCanvas() {
+             canvas.width = canvas.parentElement.clientWidth;
+             canvas.height = canvas.parentElement.clientHeight;
+             if (isPlaying || branches.length > 0) drawTree();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function generateBranch(x, y, len, angle, depth, id) {
+             branches.push({ x, y, len, angle, depth, id, scale: 0, targetScale: 1 });
+             if (depth === 0) return;
+             
+             // Predict next branches to tie to future growth levels
+             let numBranches = Math.random() > 0.3 ? 2 : 1;
+             for (let i=0; i<numBranches; i++) {
+                 let nextAngle = angle + (Math.random() * 0.8 - 0.4); // Random spread
+                 let nextLen = len * (0.7 + Math.random() * 0.1);
+                 let nextX = x + len * Math.cos(angle);
+                 let nextY = y + len * Math.sin(angle);
+                 generateBranch(nextX, nextY, nextLen, nextAngle, depth - 1, id + 1);
+             }
+        }
+
+        function initTree() {
+            branches = [];
+            // Root branch
+            generateBranch(canvas.width / 2, canvas.height - 40, canvas.height * 0.15, -Math.PI / 2, 8, 1);
+            // Sort by depth so we draw thick branches first
+            branches.sort((a,b) => b.depth - a.depth);
+        }
+
+        function drawTree() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw Ground
+            const isDark = savedTheme === 'dark';
+            ctx.fillStyle = isDark ? '#064e3b' : '#34d399';
+            ctx.beginPath();
+            ctx.ellipse(canvas.width / 2, canvas.height - 40, canvas.width * 0.4, 60, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Tree
+            branches.forEach(b => {
+                if (b.id > growthLevel) return; // Haven't unlocked this part of the tree yet
+                
+                // Animate scale up
+                if (b.scale < b.targetScale) b.scale += 0.05;
+                if (b.scale > b.targetScale) b.scale -= 0.05;
+
+                let endX = b.x + (b.len * b.scale) * Math.cos(b.angle);
+                let endY = b.y + (b.len * b.scale) * Math.sin(b.angle);
+
+                ctx.beginPath();
+                ctx.moveTo(b.x, b.y);
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = isDark ? '#78350f' : '#451a03'; // Trunk color
+                ctx.lineWidth = b.depth * 1.5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Draw Leaves on tips
+                if (b.depth <= 2 && b.scale > 0.5) {
+                    ctx.fillStyle = isDark ? 'rgba(16, 185, 129, 0.8)' : 'rgba(52, 211, 153, 0.8)';
+                    if (Math.random() > 0.8) ctx.fillStyle = '#f472b6'; // Rare cherry blossom
+                    ctx.beginPath();
+                    ctx.arc(endX, endY, (3 - b.depth) * 4 * b.scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            if (isPlaying) requestAnimationFrame(drawTree);
+        }
+
+        function nextWord() {
+            let dict = diffConfig[difficulty].words;
+            currentWord = dict[Math.floor(Math.random() * dict.length)];
+            typedText = "";
+            hiddenInput.value = "";
+            renderWord();
+        }
+
+        function renderWord() {
+            targetWordDiv.innerHTML = '';
+            for(let i=0; i<currentWord.length; i++) {
+                let span = document.createElement('span');
+                span.className = 'typing-char';
+                span.textContent = currentWord[i];
+                if (i < typedText.length) {
+                    if (typedText[i] === currentWord[i]) span.classList.add('correct');
+                    else span.classList.add('error');
+                } else if (i === typedText.length) {
+                    span.classList.add('current');
+                }
+                targetWordDiv.appendChild(span);
+            }
+        }
+
+        function saveHighScore() {
+            let key = 'zenHighScore_' + difficulty;
+            if (growthLevel > profileData.profiles[currentUser][key]) {
+                 profileData.profiles[currentUser][key] = growthLevel;
+                 localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+                 document.getElementById('highest-growth').textContent = growthLevel;
+            }
+        }
+
+        hiddenInput.addEventListener('input', () => {
+            if (!isPlaying) return;
+            typedText = hiddenInput.value;
+            
+            // Check for immediate error
+            let hasError = false;
+            for(let i=0; i<typedText.length; i++) {
+                if(typedText[i] !== currentWord[i]) hasError = true;
+            }
+
+            if (hasError) {
+                // Prune
+                let penalty = diffConfig[difficulty].penalty;
+                growthLevel = Math.max(1, growthLevel - penalty);
+                
+                // Visual feedback
+                targetWordDiv.style.transform = 'translateX(-10px)';
+                setTimeout(() => targetWordDiv.style.transform = 'translateX(10px)', 50);
+                setTimeout(() => targetWordDiv.style.transform = 'translateY(-5px)', 100);
+                setTimeout(() => targetWordDiv.style.transform = 'none', 150);
+                
+                // Reset this word
+                setTimeout(() => {
+                    typedText = "";
+                    hiddenInput.value = "";
+                    renderWord();
+                    document.getElementById('growth-level').textContent = growthLevel;
+                }, 200);
+            } 
+            else if (typedText.length === currentWord.length) {
+                // Success
+                growthLevel += 1;
+                document.getElementById('growth-level').textContent = growthLevel;
+                saveHighScore();
+                
+                // If we ran out of generated tree to show, generate more on top of the random highest branch
+                let highestIdObj = branches.reduce((max, obj) => (obj.id > max.id) ? obj : max, branches[0]);
+                if (highestIdObj && growthLevel > highestIdObj.id) {
+                     generateBranch(highestIdObj.x, highestIdObj.y, highestIdObj.len, highestIdObj.angle, 5, highestIdObj.id + 1);
+                }
+
+                setTimeout(nextWord, 100);
+            }
+            
+            renderWord();
+        });
+
+        document.getElementById('game-container').addEventListener('click', () => {
+             if (isPlaying) hiddenInput.focus();
+        });
+
+        function resetGame() {
+            growthLevel = 1;
+            document.getElementById('growth-level').textContent = growthLevel;
+            initTree();
+            drawTree(); // draws once static
+        }
+
+        playBtn.addEventListener('click', () => {
+            playOverlay.style.display = 'none';
+            typingArea.style.display = 'block';
+            isPlaying = true;
+            resetGame();
+            nextWord();
+            hiddenInput.focus();
+            requestAnimationFrame(drawTree); // start loop
+        });
+
+        resetGame(); // Board setup visually before play
+    </script>
+</body>
+</html>

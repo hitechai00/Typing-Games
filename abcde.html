@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABCD RUN - TypeFlow</title>
+    <meta name="description" content="Test how fast you can type the alphabet! ABCD RUN is a pure speed challenge — every millisecond counts.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ── page layout ───────────────────────────────────────── */
+        body { margin: 0; }
+
+        .abcde-wrapper {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── hero banner ───────────────────────────────────────── */
+        .hero-band {
+            text-align: center;
+            padding: 28px 20px 10px;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .hero-band h1 {
+            font-size: 2.4rem;
+            font-weight: 700;
+            margin: 0 0 6px;
+            color: var(--text-primary);
+            line-height: 1.1;
+        }
+        .hero-band h1 span {
+            background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-band p {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            margin: 0;
+        }
+
+        /* ── main card ─────────────────────────────────────────── */
+        .game-card-main {
+            background: var(--container-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 36px 40px;
+            max-width: 760px;
+            margin: 20px auto 0;
+            width: calc(100% - 40px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+            animation: scaleUp 0.4s ease-out;
+        }
+        [data-theme="dark"] .game-card-main {
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        /* ── alphabet display ──────────────────────────────────── */
+        .alphabet-display {
+            font-family: 'Fira Code', monospace;
+            font-size: clamp(1.4rem, 4vw, 2.2rem);
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-align: center;
+            padding: 22px 14px;
+            border-radius: 14px;
+            background: var(--btn-bg);
+            border: 2px solid var(--border-color);
+            line-height: 1.6;
+            user-select: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            margin-bottom: 20px;
+            word-break: break-all;
+        }
+        .alphabet-display.active-game {
+            border-color: #6366f1;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+        }
+        [data-theme="dark"] .alphabet-display.active-game {
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.25);
+        }
+
+        .char-letter {
+            display: inline-block;
+            transition: color 0.1s, transform 0.1s;
+        }
+        .char-letter.pending   { color: var(--text-secondary); }
+        .char-letter.correct   { color: #10b981; }
+        .char-letter.wrong     { color: #ef4444; }
+        .char-letter.current   {
+            color: #6366f1;
+            border-bottom: 3px solid #6366f1;
+            transform: translateY(-2px);
+        }
+        [data-theme="dark"] .char-letter.current { color: #a78bfa; border-color: #a78bfa; }
+
+        /* ── hidden input ──────────────────────────────────────── */
+        #hidden-input {
+            position: absolute;
+            left: -9999px;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        /* ── timer display ─────────────────────────────────────── */
+        .timer-row {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 22px;
+        }
+        #live-timer {
+            font-family: 'Fira Code', monospace;
+            font-size: 3.6rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: 2px;
+            transition: color 0.3s;
+            line-height: 1;
+        }
+        #live-timer.running { color: #6366f1; }
+        [data-theme="dark"] #live-timer.running { color: #a78bfa; }
+        #live-timer.finish { color: #10b981; }
+        #timer-unit {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* ── stats row ─────────────────────────────────────────── */
+        .stats-row {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+        .stat-chip {
+            background: var(--btn-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+        .stat-chip i { font-size: 0.85rem; }
+        .stat-chip .val {
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+        .stat-chip.gold { border-color: #f59e0b; }
+        .stat-chip.gold .val { color: #f59e0b; }
+
+        /* ── CTA buttons ───────────────────────────────────────── */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .play-btn-main {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 13px 36px;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            letter-spacing: 0.5px;
+            transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+        }
+        .play-btn-main:active { transform: scale(0.96); }
+
+        #start-btn {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            color: white;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+        }
+        #start-btn:hover   { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(99, 102, 241, 0.5); }
+        #restart-btn {
+            background: var(--btn-bg);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        #restart-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+
+        /* ── result flash ──────────────────────────────────────── */
+        .result-flash {
+            text-align: center;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-top: 12px;
+            opacity: 0;
+            transition: opacity 0.4s;
+            min-height: 56px;
+        }
+        .result-flash.show { opacity: 1; }
+        .result-flash.win  { background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+        .result-flash.pb   { background: rgba(245, 158, 11, 0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+
+        /* ── leaderboard ───────────────────────────────────────── */
+        .leaderboard {
+            margin-top: 26px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 20px;
+        }
+        .leaderboard h3 {
+            margin: 0 0 14px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+        }
+        .lb-entry {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            margin-bottom: 6px;
+            background: var(--btn-bg);
+            border: 1px solid transparent;
+            font-size: 0.95rem;
+        }
+        .lb-entry.gold-entry   { border-color: #f59e0b; background: rgba(245,158,11,0.07); }
+        .lb-entry.silver-entry { border-color: #94a3b8; }
+        .lb-entry.bronze-entry { border-color: #cd7c4a; }
+
+        .lb-rank { font-weight: 700; font-size: 1.1rem; min-width: 28px; }
+        .lb-rank.r1 { color: #f59e0b; }
+        .lb-rank.r2 { color: #94a3b8; }
+        .lb-rank.r3 { color: #cd7c4a; }
+        .lb-name { flex: 1; color: var(--text-primary); font-weight: 500; }
+        .lb-time { font-family: 'Fira Code', monospace; font-weight: 600; color: #6366f1; }
+        [data-theme="dark"] .lb-time { color: #a78bfa; }
+        .lb-empty { color: var(--text-secondary); font-size: 0.9rem; text-align: center; padding: 10px 0; }
+
+        /* ── keyboard hint ─────────────────────────────────────── */
+        .hint-bar {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+        .kbd {
+            display: inline-block;
+            background: var(--btn-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            padding: 1px 7px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+        }
+
+        /* progress bar */
+        .progress-bar-wrap {
+            height: 6px;
+            background: var(--btn-bg);
+            border-radius: 99px;
+            margin-bottom: 18px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+            transition: width 0.1s linear;
+        }
+
+        /* error shake */
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake { animation: shake 0.35s ease; }
+
+        /* pulse on finish */
+        @keyframes finishPulse {
+            0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+            70% { box-shadow: 0 0 0 14px rgba(16,185,129,0); }
+            100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+        }
+        .alphabet-display.done { animation: finishPulse 0.6s ease; border-color: #10b981 !important; }
+    </style>
+</head>
+<body>
+<div class="container abcde-wrapper" style="max-width: 900px;">
+    <!-- Header -->
+    <header>
+        <div class="logo">
+            <a href="games.html" class="logo-text"
+               style="display:flex;align-items:center;gap:8px;font-size:1.5rem;color:var(--text-secondary);text-decoration:none;">
+                <i class="fas fa-arrow-left"></i> Games
+            </a>
+        </div>
+        <div class="header-right" style="display:flex;gap:10px;align-items:center;">
+            <div style="font-weight:600;color:#6366f1;">
+                <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+            </div>
+            <button id="theme-toggle" class="icon-btn" aria-label="Toggle Theme">
+                <i class="fas fa-moon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <div class="hero-band">
+        <h1><span>ABCD</span> RUN</h1>
+        <p>Start typing — the timer begins with your first keystroke!</p>
+    </div>
+
+    <!-- Main Game Card -->
+    <div class="game-card-main">
+
+        <!-- Timer -->
+        <div class="timer-row">
+            <span id="live-timer">0.000</span>
+            <span id="timer-unit">sec</span>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-row">
+            <div class="stat-chip gold">
+                <i class="fas fa-trophy"></i> Best
+                <span class="val" id="best-time-chip">—</span>
+            </div>
+            <div class="stat-chip">
+                <i class="fas fa-redo"></i> Attempts
+                <span class="val" id="attempts-chip">0</span>
+            </div>
+            <div class="stat-chip">
+                <i class="fas fa-check-double"></i> Accuracy
+                <span class="val" id="accuracy-chip">—</span>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="progress-bar-wrap">
+            <div id="progress-bar"></div>
+        </div>
+
+        <!-- Alphabet Display -->
+        <div class="alphabet-display" id="alphabet-display">
+            <!-- letters injected by JS -->
+        </div>
+        <input type="text" id="hidden-input" autocomplete="off" autocorrect="off"
+               autocapitalize="off" spellcheck="false">
+
+        <!-- Buttons -->
+        <div class="btn-group">
+            <button class="play-btn-main" id="restart-btn">
+                <i class="fas fa-redo"></i> Restart
+            </button>
+        </div>
+        <div class="hint-bar">
+            Just start typing to begin — press <kbd class="kbd">Enter</kbd> to restart anytime
+        </div>
+
+        <!-- Result flash -->
+        <div class="result-flash" id="result-flash"></div>
+
+        <!-- Leaderboard -->
+        <div class="leaderboard">
+            <h3><i class="fas fa-medal" style="margin-right:6px;color:#f59e0b;"></i>Top Runs — <span id="lb-profile-label">Guest</span></h3>
+            <div id="leaderboard-list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ─────────────────── constants ─────────────────── */
+const TARGET    = 'abcdefghijklmnopqrstuvwxyz';
+const MAX_SAVED = 10; // keep top-10 runs per profile
+
+/* ─────────────────── theme ───────────────────── */
+const root = document.documentElement;
+let savedTheme = localStorage.getItem('theme') || 'light';
+root.setAttribute('data-theme', savedTheme);
+const themeBtn = document.getElementById('theme-toggle');
+themeBtn.querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+themeBtn.addEventListener('click', () => {
+    savedTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', savedTheme);
+    localStorage.setItem('theme', savedTheme);
+    themeBtn.querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+});
+
+/* ─────────────────── profile ─────────────────── */
+let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) ||
+    { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+const currentUser = profileData.current;
+document.getElementById('player-profile').textContent    = currentUser;
+document.getElementById('lb-profile-label').textContent  = currentUser;
+
+function getProfile() { return profileData.profiles[currentUser]; }
+function saveProfile() { localStorage.setItem('typeflow_profiles', JSON.stringify(profileData)); }
+
+/* ─────────────────── leaderboard storage ─────── */
+function getRuns() {
+    return getProfile().abcde_runs || [];
+}
+function saveRun(ms) {
+    let runs = getRuns();
+    runs.push({ ms, date: Date.now() });
+    runs.sort((a, b) => a.ms - b.ms);
+    runs = runs.slice(0, MAX_SAVED);
+    getProfile().abcde_runs = runs;
+    saveProfile();
+}
+function getBestMs() {
+    const runs = getRuns();
+    return runs.length ? runs[0].ms : null;
+}
+
+/* ─────────────────── UI helpers ──────────────── */
+const timerEl       = document.getElementById('live-timer');
+const progressBar   = document.getElementById('progress-bar');
+const displayEl     = document.getElementById('alphabet-display');
+const hiddenInput   = document.getElementById('hidden-input');
+const resultFlash   = document.getElementById('result-flash');
+const attemptsChip  = document.getElementById('attempts-chip');
+const bestChip      = document.getElementById('best-time-chip');
+const accuracyChip  = document.getElementById('accuracy-chip');
+const startBtn      = document.getElementById('start-btn');
+const restartBtn    = document.getElementById('restart-btn');
+
+function fmtMs(ms) { return (ms / 1000).toFixed(3); }
+
+function renderBestChip() {
+    const b = getBestMs();
+    bestChip.textContent = b !== null ? fmtMs(b) + 's' : '—';
+}
+renderBestChip();
+
+function updateAttemptsChip() {
+    const runs = getRuns();
+    attemptsChip.textContent = runs.length;
+}
+updateAttemptsChip();
+
+function renderAlphabet(typed) {
+    displayEl.innerHTML = '';
+    for (let i = 0; i < TARGET.length; i++) {
+        const span = document.createElement('span');
+        span.className = 'char-letter';
+        span.textContent = TARGET[i];
+        if (i < typed.length) {
+            span.classList.add(typed[i] === TARGET[i] ? 'correct' : 'wrong');
+        } else if (i === typed.length) {
+            span.classList.add('current');
+        } else {
+            span.classList.add('pending');
+        }
+        displayEl.appendChild(span);
+    }
+}
+
+function renderLeaderboard() {
+    const list  = document.getElementById('leaderboard-list');
+    const runs  = getRuns();
+    list.innerHTML = '';
+    if (!runs.length) {
+        list.innerHTML = '<div class="lb-empty">No runs yet — play your first game!</div>';
+        return;
+    }
+    const medals   = ['🥇','🥈','🥉'];
+    const cls      = ['gold-entry','silver-entry','bronze-entry'];
+    const rankCls  = ['r1','r2','r3'];
+    runs.forEach((r, idx) => {
+        const div = document.createElement('div');
+        div.className = 'lb-entry' + (idx < 3 ? ' ' + cls[idx] : '');
+        div.innerHTML = `
+            <span class="lb-rank ${idx < 3 ? rankCls[idx] : ''}">${idx < 3 ? medals[idx] : '#' + (idx+1)}</span>
+            <span class="lb-name">${currentUser}</span>
+            <span class="lb-time">${fmtMs(r.ms)}s</span>`;
+        list.appendChild(div);
+    });
+}
+renderLeaderboard();
+
+/* ─────────────────── game state ─────────────── */
+let state       = 'idle'; // idle | running | done
+let startTime   = null;
+let rafId       = null;
+let totalTyped  = 0;      // total chars ever typed this round
+let wrongCount  = 0;      // errors this round
+let typedStr    = '';
+
+function tickTimer() {
+    if (state !== 'running') return;
+    const elapsed = Date.now() - startTime;
+    timerEl.textContent = fmtMs(elapsed);
+    rafId = requestAnimationFrame(tickTimer);
+}
+
+function startGame() {
+    state      = 'running';
+    startTime  = Date.now();
+    typedStr   = '';
+    totalTyped = 0;
+    wrongCount = 0;
+    displayEl.classList.add('active-game');
+    displayEl.classList.remove('done');
+    timerEl.className = 'running';
+    progressBar.style.width = '0%';
+    resultFlash.className   = 'result-flash';
+    resultFlash.textContent = '';
+    renderAlphabet('');
+    hiddenInput.value = '';
+    hiddenInput.focus();
+    cancelAnimationFrame(rafId);
+    tickTimer();
+}
+
+function finishGame() {
+    state = 'done';
+    cancelAnimationFrame(rafId);
+    const ms = Date.now() - startTime;
+    timerEl.textContent = fmtMs(ms);
+    timerEl.className   = 'finish';
+    displayEl.classList.remove('active-game');
+    displayEl.classList.add('done');
+    progressBar.style.width = '100%';
+
+    const prevBest = getBestMs();
+    saveRun(ms);
+    updateAttemptsChip();
+    renderBestChip();
+    renderLeaderboard();
+
+    const isPB = (prevBest === null || ms < prevBest);
+    const accuracy = totalTyped > 0
+        ? Math.round((totalTyped - wrongCount) / totalTyped * 100)
+        : 100;
+    accuracyChip.textContent = accuracy + '%';
+
+    if (isPB) {
+        resultFlash.className   = 'result-flash pb show';
+        resultFlash.innerHTML   = `🏆 New Personal Best! <strong>${fmtMs(ms)}s</strong> — Accuracy: ${accuracy}%`;
+    } else {
+        resultFlash.className   = 'result-flash win show';
+        resultFlash.innerHTML   = `✅ Completed in <strong>${fmtMs(ms)}s</strong> — Accuracy: ${accuracy}% | Best: ${fmtMs(getBestMs())}s`;
+    }
+
+    startBtn.innerHTML = '<i class="fas fa-play"></i> Start';
+    startBtn.disabled  = false;
+}
+
+function resetGame() {
+    state = 'idle';
+    cancelAnimationFrame(rafId);
+    typedStr   = '';
+    totalTyped = 0;
+    wrongCount = 0;
+    hiddenInput.value    = '';
+    timerEl.textContent  = '0.000';
+    timerEl.className    = '';
+    progressBar.style.width = '0%';
+    displayEl.classList.remove('active-game', 'done');
+    resultFlash.className   = 'result-flash';
+    resultFlash.textContent = '';
+    renderAlphabet('');
+    accuracyChip.textContent = '—';
+}
+
+/* ─────────────────── input handler ──────────── */
+hiddenInput.addEventListener('input', () => {
+    if (state !== 'running') return;
+
+    const raw = hiddenInput.value;
+
+    /* Only allow lowercase letters; silently strip anything else */
+    const clean = raw.toLowerCase().replace(/[^a-z]/g, '');
+    if (clean !== raw) {
+        hiddenInput.value = clean;
+    }
+
+    typedStr   = clean;
+    totalTyped = Math.max(totalTyped, typedStr.length);
+
+    /* Count errors in typed portion */
+    let errs = 0;
+    for (let i = 0; i < typedStr.length; i++) {
+        if (typedStr[i] !== TARGET[i]) errs++;
+    }
+
+    /* Disallow going past a wrong character (strict mode) */
+    let firstWrong = -1;
+    for (let i = 0; i < typedStr.length; i++) {
+        if (typedStr[i] !== TARGET[i]) { firstWrong = i; break; }
+    }
+    if (firstWrong !== -1) {
+        /* Shake and trim back to the wrong char */
+        wrongCount++;
+        totalTyped++;
+        displayEl.classList.remove('shake');
+        void displayEl.offsetWidth; // reflow for re-trigger
+        displayEl.classList.add('shake');
+        hiddenInput.value = typedStr.slice(0, firstWrong);
+        typedStr = hiddenInput.value;
+    }
+
+    renderAlphabet(typedStr);
+    progressBar.style.width = (typedStr.length / TARGET.length * 100) + '%';
+
+    if (typedStr === TARGET) {
+        finishGame();
+    }
+});
+
+/* ─────────────────── keyboard shortcuts ─────── */
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        resetGame();
+        return;
+    }
+    /* Auto-start on any letter key when idle */
+    if (state === 'idle' && e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
+        startGame();
+    }
+});
+
+/* Redirect keypresses to the hidden input when running */
+document.addEventListener('keydown', (e) => {
+    if (state === 'running' && document.activeElement !== hiddenInput) {
+        hiddenInput.focus();
+    }
+});
+
+/* ─────────────────── buttons ─────────────────── */
+restartBtn.addEventListener('click', () => {
+    resetGame();
+});
+
+/* ─────────────────── click-to-focus ─────────── */
+displayEl.addEventListener('click', () => {
+    hiddenInput.focus();
+    /* clicking display when idle also lets user start by typing */
+});
+
+/* ─────────────────── init ─────────────────── */
+renderAlphabet('');
+</script>
+</body>
+</html>

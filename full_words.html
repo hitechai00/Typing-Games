@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TypeFlow - Modern Typing Practice & Speed Test</title>
+    <meta name="description" content="Master your typing speed and accuracy with TypeFlow. Practice in English and Gujarati with modern aesthetics and detailed performance tracking.">
+    <meta name="keywords" content="typing practice, speed test, WPM, typing game, Gujarati typing, English typing">
+    <link rel="stylesheet" href="style.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body id="full-words-page">
+    <div class="container">
+        <!-- Header: Logo and Dark Mode -->
+        <header>
+            <div class="logo">
+                <h1 id="home-btn" class="logo-text"
+                    style="cursor: pointer; transition: opacity 0.2s; display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--primary-color); margin: 0;"
+                    onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" aria-label="Home">
+                    <i class="fas fa-keyboard"></i> TypeFlow
+                </h1>
+                <button id="practice-btn" class="practice-btn" aria-label="Practice Modes">
+                    <i class="fas fa-th-large"></i> Practice
+                </button>
+                <a href="games.html" class="practice-btn" aria-label="Games" style="text-decoration: none;">
+                    <i class="fas fa-gamepad"></i> Games
+                </a>
+            </div>
+            <div class="header-right">
+                <div class="best-score">Best: <span id="best-wpm">0</span> WPM</div>
+                <button id="view-adjust-btn" class="icon-btn" aria-label="Adjust View">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button id="sound-toggle" class="icon-btn" aria-label="Toggle Sound">
+                    <i class="fas fa-volume-up"></i>
+                </button>
+                <button id="music-toggle" class="icon-btn" aria-label="Toggle Music">
+                    <i class="fas fa-music"></i>
+                </button>
+                <button id="theme-toggle" class="icon-btn" aria-label="Toggle Theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <button id="logout-btn" class="icon-btn" style="color: var(--incorrect-color);"
+                    aria-label="Login/Logout">
+                    <i id="auth-icon" class="fas fa-sign-in-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Settings Bar -->
+        <div class="settings-bar">
+            <div class="setting-group language-selection" id="language-group">
+                <button class="setting-btn active" data-language="english">English</button>
+                <button class="setting-btn" data-language="gujarati">Gujarati</button>
+            </div>
+
+            <div class="setting-group difficulty-selection" id="difficulty-group">
+                <button class="setting-btn active" data-difficulty="easy">Easy</button>
+                <button class="setting-btn" data-difficulty="medium">Medium</button>
+                <button class="setting-btn" data-difficulty="hard">Hard</button>
+            </div>
+
+            <div class="setting-group easy-submode-selection" id="easy-submode-group" style="display: none;">
+                <button class="setting-btn active" data-submode="scrambles">Scrambles</button>
+            </div>
+
+            <div class="setting-group timer-selection" style="display: flex; gap: 4px; align-items: center;">
+                <button class="setting-btn active" data-time="30">30s</button>
+                <button class="setting-btn" data-time="60">60s</button>
+                <button class="setting-btn" data-time="120">120s</button>
+                <div style="width: 1px; height: 20px; background-color: var(--border-color); margin: 0 5px;"></div>
+                <button id="restart-btn" class="icon-btn restart-btn" aria-label="Restart" style="background: none;">
+                    <i class="fas fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+
+
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-box">
+                <span class="stat-label">Seconds</span>
+                <span class="stat-value" id="time-left">30</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">WPM</span>
+                <span class="stat-value" id="wpm">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Accuracy</span>
+                <span class="stat-value" id="accuracy">100%</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Errors</span>
+                <span class="stat-value" id="errors">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Typed</span>
+                <span class="stat-value" id="characters">0</span>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
+        <!-- Typing Area -->
+        <div class="typing-container">
+            <textarea id="hidden-input" class="hidden-input" autocomplete="off" autocorrect="off" autocapitalize="off"
+                spellcheck="false"></textarea>
+
+            <!-- Home Row Practice Display (new easy mode) -->
+            <div id="homerow-practice" class="homerow-practice hidden">
+                <div class="homerow-side" id="homerow-left-side">
+                    <button class="homerow-toggle-btn active" id="toggle-left-btn">
+                        <i class="fas fa-hand"></i> Left Hand
+                    </button>
+                    <div class="homerow-keys" id="homerow-left-keys">
+                    </div>
+                </div>
+                <div class="homerow-divider"></div>
+                <div class="homerow-side" id="homerow-right-side">
+                    <button class="homerow-toggle-btn active" id="toggle-right-btn">
+                        <i class="fas fa-hand"></i> Right Hand
+                    </button>
+                    <div class="homerow-keys" id="homerow-right-keys">
+                    </div>
+                </div>
+            </div>
+
+            <div id="text-display" class="text-display">
+                <!-- Text elements injected via JS -->
+            </div>
+
+            <!-- Virtual Keyboard & Hands Container -->
+            <div id="keyboard-hands-wrapper" class="keyboard-hands-wrapper hidden">
+                <!-- Left Hand -->
+                <div id="typing-hand-left" class="typing-hand-container">
+                    <svg viewBox="0 0 350 250" width="100%" height="200" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="translate(150, 80)">
+                            <rect id="finger-left-pinky" class="finger" x="15" y="30" width="28" height="70" rx="14" />
+                            <rect id="finger-left-ring" class="finger" x="50" y="10" width="28" height="90" rx="14" />
+                            <rect id="finger-left-middle" class="finger" x="85" y="0" width="28" height="100" rx="14" />
+                            <rect id="finger-left-index" class="finger" x="120" y="20" width="28" height="80" rx="14" />
+                            <rect class="palm" x="10" y="60" width="145" height="110" rx="30" />
+                            <rect id="finger-left-thumb" class="finger" x="150" y="70" width="28" height="80" rx="14" />
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Virtual Keyboard -->
+                <div id="virtual-keyboard" class="virtual-keyboard">
+                    <div class="keyboard-row">
+                        <div class="key" data-key="q">Q</div>
+                        <div class="key" data-key="w">W</div>
+                        <div class="key" data-key="e">E</div>
+                        <div class="key" data-key="r">R</div>
+                        <div class="key" data-key="t">T</div>
+                        <div class="key" data-key="y">Y</div>
+                        <div class="key" data-key="u">U</div>
+                        <div class="key" data-key="i">I</div>
+                        <div class="key" data-key="o">O</div>
+                        <div class="key" data-key="p">P</div>
+                    </div>
+                    <div class="keyboard-row">
+                        <div class="key" data-key="a">A</div>
+                        <div class="key" data-key="s">S</div>
+                        <div class="key" data-key="d">D</div>
+                        <div class="key" data-key="f">F</div>
+                        <div class="key" data-key="g">G</div>
+                        <div class="key" data-key="h">H</div>
+                        <div class="key" data-key="j">J</div>
+                        <div class="key" data-key="k">K</div>
+                        <div class="key" data-key="l">L</div>
+                    </div>
+                    <div class="keyboard-row">
+                        <div class="key" data-key="z">Z</div>
+                        <div class="key" data-key="x">X</div>
+                        <div class="key" data-key="c">C</div>
+                        <div class="key" data-key="v">V</div>
+                        <div class="key" data-key="b">B</div>
+                        <div class="key" data-key="n">N</div>
+                        <div class="key" data-key="m">M</div>
+                    </div>
+                    <div class="keyboard-row">
+                        <div class="key space-key" data-key=" ">SPACE</div>
+                    </div>
+                </div>
+
+                <!-- Right Hand -->
+                <div id="typing-hand-right" class="typing-hand-container">
+                    <svg viewBox="0 0 350 250" width="100%" height="200" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="translate(30, 80)">
+                            <rect id="finger-right-index" class="finger" x="15" y="20" width="28" height="80" rx="14" />
+                            <rect id="finger-right-middle" class="finger" x="50" y="0" width="28" height="100"
+                                rx="14" />
+                            <rect id="finger-right-ring" class="finger" x="85" y="10" width="28" height="90" rx="14" />
+                            <rect id="finger-right-pinky" class="finger" x="120" y="30" width="28" height="70"
+                                rx="14" />
+                            <rect class="palm" x="8" y="60" width="145" height="110" rx="30" />
+                            <rect id="finger-right-thumb" class="finger" x="-15" y="70" width="28" height="80"
+                                rx="14" />
+                        </g>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Results Modal (Hidden by default) -->
+        <div id="results-modal" class="modal hidden">
+            <div class="result-modal-custom">
+                <div class="result-header">
+                    <h2>🎉 Result</h2>
+                </div>
+                <div class="detailed-result-grid">
+                    <div class="result-item"><span class="result-icon text-yellow-500">⚡</span> WPM (Speed) : <strong
+                            id="result-wpm">0</strong></div>
+                    <div class="result-item"><span class="result-icon text-blue-500">🎯</span> Accuracy: <strong
+                            id="result-accuracy">0</strong><span style="font-weight: 700; margin-left: 5px;">%</span>
+                    </div>
+                    <div class="result-item"><span class="result-icon text-green-500">✅</span> Correct Word: <strong
+                            id="result-correct-words">0</strong></div>
+                    <div class="result-item"><span class="result-icon text-red-500">❌</span> Wrong Word: <strong
+                            id="result-wrong-words">0</strong></div>
+                    <div class="result-item"><span class="result-icon text-blue-400">🔤</span> Right Keys: <strong
+                            id="result-right-keys">0</strong></div>
+                    <div class="result-item"><span class="result-icon text-red-600">🔴</span> Wrong Keys: <strong
+                            id="result-wrong-keys">0</strong></div>
+                    <div class="result-item full-width"><span class="result-icon text-gray-700">⌫</span> Backspace:
+                        <strong id="result-backspaces">0</strong>
+                    </div>
+                </div>
+                <p id="new-best-msg" class="new-best-msg hidden" style="text-align: center; margin-bottom: 10px;">New
+                    Best Score! 🎉</p>
+                <div style="text-align: center; margin-top: 15px;">
+                    <button id="modal-restart-btn" class="primary-btn">Try Again</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View Adjust Modal -->
+        <div id="view-modal" class="modal hidden">
+            <div class="modal-content view-modal-content">
+                <div class="modal-header">
+                    <h2>Adjust View</h2>
+                    <button id="close-view-modal" class="close-btn"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="view-settings-grid" style="text-align: left;">
+                    <div style="margin-bottom: 20px;">
+                        <label
+                            style="display: block; margin-bottom: 8px; color: var(--text-secondary); font-weight: 600;">Font
+                            Size</label>
+                        <input type="range" id="font-size-slider" min="1" max="4" step="0.2" value="1.6"
+                            style="width: 100%;">
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label
+                            style="display: block; margin-bottom: 8px; color: var(--text-secondary); font-weight: 600;">Letter
+                            Spacing</label>
+                        <input type="range" id="letter-spacing-slider" min="0" max="15" step="1" value="0"
+                            style="width: 100%;">
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label
+                            style="display: block; margin-bottom: 8px; color: var(--text-secondary); font-weight: 600;">Line
+                            Height</label>
+                        <input type="range" id="line-height-slider" min="1" max="3" step="0.1" value="1.8"
+                            style="width: 100%;">
+                    </div>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <label style="color: var(--text-secondary); font-weight: 600;">Interface Scale (Fit to
+                            Page)</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="fit-toggle-input">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label
+                            style="display: block; margin-bottom: 8px; color: var(--text-secondary); font-weight: 600;">Background
+                            Texture</label>
+                        <select id="texture-select"
+                            style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--container-bg); color: var(--text-primary); font-family: inherit;">
+                            <option value="none">None (Solid Color)</option>
+                            <option value="dots">Dots</option>
+                            <option value="lines">Lines</option>
+                            <option value="paper">Paper Texture</option>
+                            <option value="custom">Custom Image...</option>
+                        </select>
+                        <input type="file" id="custom-texture-upload" accept="image/*"
+                            style="display: none; margin-top: 10px;">
+                    </div>
+                    <div>
+                        <label
+                            style="display: block; margin-bottom: 8px; color: var(--text-secondary); font-weight: 600;">Color
+                            Spectrum (Theme Color)</label>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <input type="color" id="primary-color-picker" value="#3b82f6"
+                                style="width: 40px; height: 40px; border: none; border-radius: 8px; cursor: pointer; background: none;">
+                            <span style="color: var(--text-faded); font-size: 0.9rem;">Pick your primary accent
+                                color</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Practice Modes Modal -->
+        <div id="practice-modal" class="modal hidden">
+            <div class="modal-content practice-modal-content">
+                <div class="modal-header">
+                    <h2>Select your practice mode</h2>
+                    <button id="close-practice-modal" class="close-btn"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="practice-grid">
+                    <div class="practice-card" data-practice="middle">
+                        <h3>Middle Row</h3>
+                        <p>ASDFGHJKL</p>
+                        <div class="badge">ASDFGHJKL</div>
+                    </div>
+                    <div class="practice-card" data-practice="top">
+                        <h3>Top Row</h3>
+                        <p>QWERTYUIOP</p>
+                        <div class="badge">QWERTYUIOP</div>
+                    </div>
+                    <div class="practice-card" data-practice="top_middle">
+                        <h3>Top + Middle</h3>
+                        <p>QWERTY + ASDF</p>
+                        <div class="badge">QWERTY + ASDF</div>
+                    </div>
+                    <div class="practice-card" data-practice="bottom">
+                        <h3>Bottom Row</h3>
+                        <p>ZXCVBNM</p>
+                        <div class="badge">ZXCVBNM</div>
+                    </div>
+                    <div class="practice-card" data-practice="full">
+                        <h3>Full Words</h3>
+                        <p>Real words practice</p>
+                        <div class="badge">A...Z</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolution Keys - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        
+        .evo-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            height: 60vh;
+        }
+        
+        .typing-area { 
+            background: var(--container-bg);
+            border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        
+        .upgrades-panel {
+            background: rgba(15, 23, 42, 0.05);
+            border-radius: 16px; border: 2px solid var(--border-color);
+            padding: 20px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+
+        .play-btn {
+            font-size: 1.5rem; background: #16a34a; color: white;
+            border: none; border-radius: 50%; width: 60px; height: 60px;
+            cursor: pointer; transition: transform 0.2s;
+            box-shadow: 0 4px 15px rgba(22, 163, 74, 0.4);
+            z-index: 10; margin-bottom: 20px;
+        }
+        .play-btn:hover { transform: scale(1.1); }
+        .pause-btn {
+            position: absolute; top: 15px; left: 15px;
+            font-size: 1.2rem; background: var(--modal-bg); color: var(--text-primary);
+            border: 1px solid var(--border-color); border-radius: 50%; width: 40px; height: 40px; cursor: pointer; display: none; z-index:10;
+        }
+        
+        [data-theme="dark"] .upgrades-panel { background: rgba(0, 0, 0, 0.2); }
+
+        .upgrade-card {
+            background: var(--btn-bg); border: 1px solid var(--border-color);
+            border-radius: 8px; padding: 10px 15px; cursor: pointer;
+            display: flex; flex-direction: column; gap: 5px; transition: transform 0.1s;
+        }
+        .upgrade-card:hover:not(.disabled) { transform: translateY(-2px); border-color: #16a34a; }
+        .upgrade-card.disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .upgrade-top { display: flex; justify-content: space-between; font-weight: 600; color: var(--text-primary); }
+        .upgrade-desc { font-size: 0.85rem; color: var(--text-secondary); }
+        .upgrade-bottom { display: flex; justify-content: space-between; font-size: 0.9rem; align-items: center; }
+        .upgrade-cost { color: #eab308; font-weight: 600; }
+
+        .floating-text {
+            position: absolute; color: #16a34a; font-weight: bold; font-size: 1.5rem;
+            pointer-events: none; animation: floatUp 1s ease-out forwards;
+        }
+        
+        @keyframes floatUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+        
+        .typing-prompt-char.correct { color: #16a34a; }
+        .typing-prompt-char.error { color: #ef4444; text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1200px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #16a34a;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <button id="theme-toggle" class="icon-btn"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 5px;">Evolution Keys <i class="fas fa-seedling" style="color:#16a34a;"></i></h1>
+                <p style="color: var(--text-secondary);">Type to generate Energy. Evolve to increase passive income.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Energy: <i class="fas fa-bolt" style="color: #eab308;"></i> <span id="energy-amount" style="color: var(--primary-color);">0</span></div>
+                <div>+<span id="passive-income" style="color: #16a34a;">0</span>/sec</div>
+            </div>
+        </div>
+
+        <div class="evo-layout">
+            <div class="typing-area" id="game-container">
+                <button class="pause-btn" id="pause-btn"><i class="fas fa-pause"></i></button>
+                <div id="start-overlay" style="position:absolute; width:100%; height:100%; display:flex; justify-content:center; align-items:center; background:var(--container-bg); z-index:5;">
+                    <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+                </div>
+                
+                <div id="typing-prompt" style="font-size: 2.5rem; font-family:'Fira Code', monospace; color: var(--text-secondary); margin-bottom: 30px; letter-spacing: 2px;"></div>
+                <input type="text" id="visible-input" style="font-size: 1.5rem; padding: 15px; border-radius: 8px; border:2px solid #16a34a; outline:none; text-align:center; background:transparent; color:var(--text-primary); width: 60%;" autocomplete="off" disabled placeholder="Type here...">
+                
+                <div id="multiplier-badge" style="margin-top: 15px; font-weight: 600; color: #a855f7; display: none;">Manual Multiplier: <span id="mult-val">x1</span></div>
+            </div>
+            
+            <div class="upgrades-panel">
+                <h3 style="margin-top:0; color:var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom:10px; margin-bottom:10px;">Store</h3>
+                <div id="store-list" style="display: flex; flex-direction: column; gap: 10px;">
+                    <!-- Injected -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const root = document.documentElement;
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const newTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            root.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.getElementById('theme-toggle').querySelector('i').className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        });
+
+        const dictionary = [
+            "evolve", "energy", "keyboard", "click", "idle", "power", "upgrade", "synergy", "growth", "automation", 
+            "quantum", "matrix", "nexus", "generate", "expand", "unlock", "progress", "advance", "develop", "build",
+            "create", "produce", "manufacture", "assemble", "construct", "design", "engineer", "invent", "discover",
+            "research", "analyze", "optimize", "maximize", "enhance", "improve", "boost", "accelerate", "multiply",
+            "scale", "amplify", "magnify", "elevate", "ascend", "transcend", "mutate", "adapt", "transform", "morph",
+            "shift", "change", "alter", "modify", "adjust", "tune", "calibrate", "sync", "align", "focus",
+            "concentrate", "direct", "channel", "harness", "control", "master", "dominate", "conquer", "rule",
+            "command", "lead", "guide", "steer", "navigate", "explore", "pioneer", "innovate", "revolutionize",
+            "disrupt", "spark", "ignite", "fuel", "drive", "propel", "launch", "soar", "fly", "glide"
+        ];
+        
+        const storeCatalog = [
+            { id: 'auto_clicker', name: 'Auto Typer', desc: 'Passively generates 1 Energy/sec', baseCost: 10, costMult: 1.15, effect: 1, type: 'passive' },
+            { id: 'scripted_bot', name: 'Scripted Bot', desc: 'Generates 5 Energy/sec', baseCost: 100, costMult: 1.18, effect: 5, type: 'passive' },
+            { id: 'coffee', name: 'Coffee Cup', desc: 'Increases manual typing multiplier x2', baseCost: 200, costMult: 5.0, effect: 2, type: 'multiplier' },
+            { id: 'ai_brain', name: 'AI Generator', desc: 'Generates 50 Energy/sec', baseCost: 1500, costMult: 1.20, effect: 50, type: 'passive' },
+            { id: 'quantum_cpu', name: 'Quantum Processor', desc: 'Generates 500 Energy/sec', baseCost: 12000, costMult: 1.25, effect: 500, type: 'passive' }
+        ];
+
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+        
+        let difficulty = 'medium';
+        const diffConfig = {
+            easy: { costMult: 0.8 },
+            medium: { costMult: 1.0 },
+            hard: { costMult: 1.3 }
+        };
+
+        let state;
+        
+        function loadSave() {
+            let key = 'evolutionSave_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) {
+                if (difficulty === 'medium' && profileData.profiles[currentUser].evolutionSave) {
+                    profileData.profiles[currentUser][key] = profileData.profiles[currentUser].evolutionSave;
+                } else {
+                    profileData.profiles[currentUser][key] = { energy: 0, totalTyped: 0, owned: {} };
+                }
+            }
+            state = profileData.profiles[currentUser][key];
+            storeCatalog.forEach(item => { if(state.owned[item.id] === undefined) state.owned[item.id] = 0; });
+        }
+        
+        loadSave();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return; // Prevent changing right amid typing
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                saveGame(); // Save old state
+                difficulty = btn.dataset.diff;
+                loadSave(); // Load New
+                updateUI();
+            });
+        });
+
+        let isPlaying = false;
+        let currentTargetWord = "";
+        
+        const playBtn = document.getElementById('play-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const overlay = document.getElementById('start-overlay');
+        const input = document.getElementById('visible-input');
+        const promptDiv = document.getElementById('typing-prompt');
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'k';
+            return Math.floor(num);
+        }
+
+        function getCost(item) {
+            let diffMult = diffConfig[difficulty].costMult;
+            return Math.floor((item.baseCost * diffMult) * Math.pow(item.costMult, state.owned[item.id]));
+        }
+
+        function getPassiveIncome() {
+            let total = 0;
+            storeCatalog.forEach(item => {
+                if(item.type === 'passive') total += item.effect * state.owned[item.id];
+            });
+            return total;
+        }
+
+        function getManualMultiplier() {
+            let mult = 1;
+            storeCatalog.forEach(item => {
+                if(item.type === 'multiplier' && state.owned[item.id] > 0) {
+                    mult *= Math.pow(item.effect, state.owned[item.id]);
+                }
+            });
+            return mult;
+        }
+
+        function updateUI() {
+            document.getElementById('energy-amount').textContent = formatNumber(state.energy);
+            document.getElementById('passive-income').textContent = formatNumber(getPassiveIncome());
+            
+            let manualMult = getManualMultiplier();
+            if (manualMult > 1) {
+                document.getElementById('multiplier-badge').style.display = 'block';
+                document.getElementById('mult-val').textContent = `x${manualMult}`;
+            }
+
+            const storeList = document.getElementById('store-list');
+            storeList.innerHTML = '';
+            
+            storeCatalog.forEach(item => {
+                const cost = getCost(item);
+                const canAfford = state.energy >= cost;
+                
+                const card = document.createElement('div');
+                card.className = `upgrade-card ${canAfford ? '' : 'disabled'}`;
+                card.innerHTML = `
+                    <div class="upgrade-top"><span>${item.name}</span> <span class="upgrade-cost"><i class="fas fa-bolt"></i> ${formatNumber(cost)}</span></div>
+                    <div class="upgrade-desc">${item.desc}</div>
+                    <div class="upgrade-bottom">
+                        <span style="color:var(--text-primary);">Owned: ${state.owned[item.id]}</span>
+                        <i class="fas fa-plus"></i>
+                    </div>
+                `;
+                
+                card.onclick = () => {
+                    if (state.energy >= getCost(item)) {
+                        state.energy -= getCost(item);
+                        state.owned[item.id]++;
+                        updateUI();
+                        saveGame();
+                    }
+                };
+                
+                storeList.appendChild(card);
+            });
+        }
+
+        function setNewWord() {
+            currentTargetWord = dictionary[Math.floor(Math.random() * dictionary.length)];
+            renderPrompt("");
+            input.value = "";
+        }
+
+        function renderPrompt(typed) {
+            promptDiv.innerHTML = "";
+            for (let i = 0; i < currentTargetWord.length; i++) {
+                const span = document.createElement('span');
+                span.className = 'typing-prompt-char';
+                span.textContent = currentTargetWord[i];
+                if (i < typed.length) {
+                    if (typed[i] === currentTargetWord[i]) span.classList.add('correct');
+                    else span.classList.add('error');
+                }
+                promptDiv.appendChild(span);
+            }
+        }
+
+        function createFloatingText(text, x, y) {
+            const div = document.createElement('div');
+            div.className = 'floating-text';
+            div.textContent = text;
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+            document.getElementById('game-container').appendChild(div);
+            setTimeout(() => div.remove(), 1000);
+        }
+
+        input.addEventListener('input', (e) => {
+            const val = input.value.toLowerCase();
+            renderPrompt(val);
+
+            // Handle fully typed
+            if (val === currentTargetWord) {
+                const earned = 1 * getManualMultiplier() * currentTargetWord.length; // Earn per char
+                state.energy += earned;
+                state.totalTyped++;
+                
+                // Visual reward
+                input.style.borderColor = "#16a34a";
+                input.style.backgroundColor = "rgba(22, 163, 74, 0.1)";
+                setTimeout(() => {
+                    input.style.borderColor = "#16a34a";
+                    input.style.backgroundColor = "transparent";
+                }, 150);
+                
+                const rect = input.getBoundingClientRect();
+                const containerRect = document.getElementById('game-container').getBoundingClientRect();
+                createFloatingText(`+${earned}`, (rect.left - containerRect.left) + rect.width/2, (rect.top - containerRect.top));
+
+                setNewWord();
+                updateUI();
+            } else if (!currentTargetWord.startsWith(val)) {
+                // Mistake visually
+                input.style.borderColor = "#ef4444";
+            } else {
+                input.style.borderColor = "#16a34a";
+            }
+        });
+
+        function saveGame() {
+            let key = 'evolutionSave_' + difficulty;
+            profileData.profiles[currentUser][key] = state;
+            localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+        }
+
+        // Loop for passive income
+        setInterval(() => {
+            if(isPlaying) {
+                state.energy += getPassiveIncome();
+                updateUI();
+            }
+        }, 1000);
+
+        setInterval(() => saveGame(), 5000);
+
+        playBtn.addEventListener('click', () => {
+            overlay.style.display = 'none'; pauseBtn.style.display = 'block';
+            input.disabled = false; input.focus(); isPlaying = true;
+            if(!currentTargetWord) setNewWord();
+            updateUI();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            overlay.style.display = 'flex'; pauseBtn.style.display = 'none';
+            input.disabled = true; isPlaying = false;
+        });
+
+        document.getElementById('game-container').addEventListener('click', () => {
+             if(isPlaying) input.focus();
+        });
+
+        // initial load
+        updateUI();
+    </script>
+</body>
+</html>

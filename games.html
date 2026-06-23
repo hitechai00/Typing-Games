@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Games - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .games-hero { text-align: center; margin: 40px 0 30px; animation: fadeIn 0.5s ease-out; }
+        .games-hero h1 { font-size: 2.5rem; color: var(--text-primary); margin-bottom: 10px; }
+        .games-hero p { color: var(--text-secondary); font-size: 1.1rem; }
+        
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+            animation: scaleUp 0.5s ease-out;
+        }
+
+        .game-card {
+            background-color: var(--container-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .game-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+            border-color: var(--primary-color);
+        }
+
+        .game-icon {
+            font-size: 3.5rem;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+            transition: transform 0.3s;
+        }
+
+        .game-card:hover .game-icon {
+            transform: scale(1.1);
+        }
+
+        .game-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .game-desc {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            flex-grow: 1;
+        }
+
+        .game-badge {
+            background-color: var(--btn-bg);
+            color: var(--text-secondary);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 10px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .game-badge.live {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            box-shadow: 0 2px 10px rgba(59, 130, 246, 0.3);
+        }
+        
+        [data-theme="dark"] .game-badge.live {
+            background-color: var(--primary-color);
+            box-shadow: 0 2px 10px rgba(96, 165, 250, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header: Logo and Dark Mode -->
+        <header>
+            <div class="logo">
+                <a href="index.html" class="logo-text"
+                    style="cursor: pointer; transition: opacity 0.2s; display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--primary-color); margin: 0; text-decoration: none;"
+                    onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" aria-label="Home">
+                    <i class="fas fa-keyboard"></i> TypeFlow
+                </a>
+                <a href="index.html" class="practice-btn" aria-label="Practice Modes" style="text-decoration: none; color: var(--text-secondary);">
+                    <i class="fas fa-th-large"></i> Practice
+                </a>
+                <a href="games.html" class="practice-btn" aria-label="Games" style="text-decoration: none; background-color: var(--btn-bg); color: var(--primary-color); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);">
+                    <i class="fas fa-gamepad"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 10px; align-items: center;">
+                <button id="profile-btn" class="practice-btn" aria-label="Profile" style="margin-left: 0; padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border-color);">
+                    <i class="fas fa-user-circle"></i> <span id="current-profile-name">Profile</span>
+                </button>
+                <button id="theme-toggle" class="icon-btn" aria-label="Toggle Theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="games-hero">
+            <h1>Typing Minigames</h1>
+            <p>Take a break and improve your speed with these fun typing challenges.</p>
+        </div>
+
+        <div class="games-grid">
+            <div class="game-card" onclick="window.location.href='cascade.html'">
+                <i class="fas fa-water game-icon" style="color: #38bdf8;"></i>
+                <div class="game-title">Type Cascade</div>
+                <div class="game-desc">A visually satisfying ASMR typing flow. Type falling words before they splash!</div>
+                <div class="game-badge live" style="background-color: #0284c7;">Play Now</div>
+            </div>
+            
+            <div class="game-card" onclick="window.location.href='neon.html'">
+                <i class="fas fa-shield-alt game-icon" style="color: #c084fc;"></i>
+                <div class="game-title">Neon Defender</div>
+                <div class="game-desc">Synthwave tower defense. Type words to shoot down incoming neon enemies.</div>
+                <div class="game-badge live" style="background-color: #9333ea;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='evolution.html'">
+                <i class="fas fa-seedling game-icon" style="color: #4ade80;"></i>
+                <div class="game-title">Evolution Keys</div>
+                <div class="game-desc">Idle incremental typing. Generate energy, unlock upgrades, and evolve!</div>
+                <div class="game-badge live" style="background-color: #16a34a;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='empire.html'">
+                <i class="fas fa-city game-icon" style="color: #f59e0b;"></i>
+                <div class="game-title">Typing Empire</div>
+                <div class="game-desc">Type blueprints to earn coins and build your own visual 2D city!</div>
+                <div class="game-badge live" style="background-color: #d97706;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='zen.html'">
+                <i class="fas fa-leaf game-icon" style="color: #10b981;"></i>
+                <div class="game-title">Zen Garden</div>
+                <div class="game-desc">A relaxing endless typing experience. Grow procedural bonsai trees with perfect accuracy.</div>
+                <div class="game-badge live" style="background-color: #059669;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='ghost.html'">
+                <i class="fas fa-ghost game-icon" style="color: #94a3b8;"></i>
+                <div class="game-title">Ghost Typer</div>
+                <div class="game-desc">Survival horror typing. Quickly type the ghostly words before they fade into nothingness.</div>
+                <div class="game-badge live" style="background-color: #475569;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='pop.html'">
+                <i class="fas fa-comment-dots game-icon" style="color: #3b82f6;"></i>
+                <div class="game-title">Word Pop!</div>
+                <div class="game-desc">Fast-twitch reflex arcade. Pop floating color-coded bubbles before they reach the top.</div>
+                <div class="game-badge live" style="background-color: #2563eb;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='memory.html'">
+                <i class="fas fa-brain game-icon" style="color: #8b5cf6;"></i>
+                <div class="game-title">Memory Matrix</div>
+                <div class="game-desc">Cognitive brain training. Memorize flashing sequences and type them back perfectly.</div>
+                <div class="game-badge live" style="background-color: #6d28d9;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='race.html'">
+                <i class="fas fa-flag-checkered game-icon" style="color: #ef4444;"></i>
+                <div class="game-title">Type Race</div>
+                <div class="game-desc">Race against your personal best! Type the paragraph and watch your ghost runner.</div>
+                <div class="game-badge live" style="background-color: #dc2626;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='aim.html'">
+                <i class="fas fa-crosshairs game-icon" style="color: #f97316;"></i>
+                <div class="game-title">Aim Trainer</div>
+                <div class="game-desc">Futuristic FPS aim practice. Click glowing targets to sharpen your reflexes and accuracy.</div>
+                <div class="game-badge live" style="background-color: #ea580c;">Play Now</div>
+            </div>
+
+            <div class="game-card" onclick="window.location.href='abcde.html'">
+                <i class="fas fa-font game-icon" style="color: #a855f7;"></i>
+                <div class="game-title">ABCD RUN</div>
+                <div class="game-desc">Pure speed challenge. Type the entire alphabet as fast as humanly possible — timer starts the moment you do!</div>
+                <div class="game-badge live" style="background-color: #7c3aed;">Play Now</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Manager Modal -->
+    <div id="profile-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">Select Profile</h2>
+                <button id="close-profile-modal" class="close-btn"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div id="profiles-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; max-height: 250px; overflow-y: auto;">
+                <!-- Profiles will be injected here -->
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <input type="text" id="new-profile-name" placeholder="New Profile Name" style="flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--modal-bg); color: var(--text-primary); outline: none;">
+                <button id="add-profile-btn" class="practice-btn" style="background: var(--primary-color); color: white; margin-left: 0; padding: 10px 20px;">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme toggle logic specifically for games page to keep it independent of script.js
+        const themeToggle = document.getElementById('theme-toggle');
+        const root = document.documentElement;
+        
+        // Initialize theme from localStorage
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        updateThemeIcon(savedTheme);
+
+        // Toggle theme on click
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = root.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            
+            root.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        });
+
+        function updateThemeIcon(theme) {
+            const icon = themeToggle.querySelector('i');
+            if (theme === 'dark') {
+                icon.className = 'fas fa-sun';
+            } else {
+                icon.className = 'fas fa-moon';
+            }
+        }
+
+        // Profile Management Logic
+        const profileManager = {
+            data: JSON.parse(localStorage.getItem('typeflow_profiles')) || {
+                profiles: { "Guest": { created: Date.now() } },
+                current: "Guest"
+            },
+            
+            save() {
+                localStorage.setItem('typeflow_profiles', JSON.stringify(this.data));
+                this.updateUI();
+            },
+            
+            addProfile(name) {
+                name = name.trim();
+                if (!name || this.data.profiles[name] || name.length > 15) return false;
+                this.data.profiles[name] = { created: Date.now() };
+                this.data.current = name;
+                this.save();
+                return true;
+            },
+            
+            switchProfile(name) {
+                if (this.data.profiles[name]) {
+                    this.data.current = name;
+                    this.save();
+                }
+            },
+            
+            deleteProfile(name) {
+                if (name === "Guest" || Object.keys(this.data.profiles).length <= 1) return;
+                delete this.data.profiles[name];
+                if (this.data.current === name) {
+                    this.data.current = Object.keys(this.data.profiles)[0];
+                }
+                this.save();
+            },
+            
+            updateUI() {
+                document.getElementById('current-profile-name').textContent = this.data.current;
+                
+                const list = document.getElementById('profiles-list');
+                list.innerHTML = '';
+                
+                Object.keys(this.data.profiles).forEach(name => {
+                    const div = document.createElement('div');
+                    div.style.cssText = `display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; background: ${this.data.current === name ? 'var(--btn-bg)' : 'transparent'};`;
+                    
+                    const nameSpan = document.createElement('span');
+                    nameSpan.style.fontWeight = this.data.current === name ? '700' : '400';
+                    nameSpan.style.color = this.data.current === name ? 'var(--primary-color)' : 'var(--text-primary)';
+                    nameSpan.innerHTML = `<i class="fas fa-user-circle" style="margin-right:8px;"></i> ${name}`;
+                    nameSpan.onclick = () => this.switchProfile(name);
+                    
+                    div.appendChild(nameSpan);
+                    
+                    if (name !== 'Guest') {
+                        const delBtn = document.createElement('button');
+                        delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                        delBtn.style.cssText = 'background:none; border:none; color: #ef4444; cursor: pointer; padding: 5px;';
+                        delBtn.onclick = (e) => { e.stopPropagation(); this.deleteProfile(name); };
+                        div.appendChild(delBtn);
+                    }
+                    else {
+                        const placeholder = document.createElement('span');
+                        div.appendChild(placeholder); // Keep flex spacing
+                    }
+                    
+                    list.appendChild(div);
+                });
+            }
+        };
+
+        // Initialize Profile UI
+        profileManager.updateUI();
+
+        // Modal event listeners
+        const profileModal = document.getElementById('profile-modal');
+        document.getElementById('profile-btn').addEventListener('click', () => profileModal.classList.remove('hidden'));
+        document.getElementById('close-profile-modal').addEventListener('click', () => profileModal.classList.add('hidden'));
+        
+        document.getElementById('add-profile-btn').addEventListener('click', () => {
+            const input = document.getElementById('new-profile-name');
+            if (profileManager.addProfile(input.value)) {
+                input.value = '';
+            }
+        });
+    </script>
+</body>
+</html>

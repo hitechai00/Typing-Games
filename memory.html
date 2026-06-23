@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Matrix - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        
+        .matrix-container {
+            width: 100%; height: 60vh;
+            background: #0f172a; border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; box-shadow: inset 0 0 50px rgba(139, 92, 246, 0.1);
+        }
+
+        .play-overlay {
+            position: absolute; width: 100%; height: 100%; background: rgba(15,23,42,0.8);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; backdrop-filter: blur(5px);
+        }
+        .play-btn {
+            font-size: 2rem; background: #8b5cf6; color: white; border: none; border-radius: 50%; width: 80px; height: 80px;
+            cursor: pointer; transition: transform 0.2s; box-shadow: 0 0 20px rgba(139, 92, 246, 0.5); margin-bottom: 20px;
+        }
+        .play-btn:hover { transform: scale(1.1); }
+
+        .sequence-display {
+            display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; align-items: center;
+            padding: 20px; max-width: 80%; min-height: 100px;
+        }
+
+        .matrix-word {
+            font-family: 'Fira Code', monospace; font-size: 2.5rem; font-weight: bold;
+            color: #c4b5fd; text-transform: uppercase; letter-spacing: 2px;
+            background: rgba(139, 92, 246, 0.2); padding: 10px 20px; border-radius: 8px;
+            border: 2px solid #8b5cf6; transition: 0.3s;
+        }
+
+        .matrix-word.hidden {
+            color: transparent; border-color: #334155; background: #1e293b;
+        }
+
+        .matrix-word.success {
+            color: #10b981; border-color: #10b981; background: rgba(16, 185, 129, 0.2);
+        }
+        .matrix-word.error {
+            color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.2);
+        }
+
+        .typing-section {
+            margin-top: 40px; text-align: center; width: 60%;
+            display: flex; flex-direction: column; align-items: center; opacity: 0; transition: opacity 0.5s;
+        }
+
+        .input-box {
+            background: transparent; border: none; border-bottom: 3px solid #8b5cf6;
+            color: #fff; font-size: 2rem; font-family: 'Fira Code', monospace;
+            text-align: center; outline: none; width: 100%; text-transform: uppercase;
+        }
+        
+        #state-msg {
+            color: #8b5cf6; font-size: 1.5rem; font-weight: bold; margin-bottom: 20px; text-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+            letter-spacing: 4px; text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1200px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #8b5cf6;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <button id="theme-toggle" class="icon-btn" style="display:none;"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 5px; text-shadow: 0 0 10px #8b5cf6;">Memory Matrix <i class="fas fa-brain" style="color:#8b5cf6;"></i></h1>
+                <p style="color: var(--text-secondary);">Memorize the sequence, then type it back perfectly. Spacebar submits a word.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Level: <span id="level-display" style="color: #8b5cf6;">1</span></div>
+                <div>Lives: <span id="lives-display" style="color: #ef4444;"><i class="fas fa-heart"></i> <i class="fas fa-heart"></i> <i class="fas fa-heart"></i></span></div>
+                <div>Max Level: <span id="max-level" style="color: #c4b5fd;">1</span></div>
+            </div>
+        </div>
+
+        <div class="matrix-container" id="game-container">
+            <div class="play-overlay" id="play-overlay">
+                <h2 id="end-title" style="color: #ef4444; font-size: 4rem; margin:0; display:none; text-shadow: 0 0 20px #ef4444;">SYSTEM FAILURE</h2>
+                <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+            </div>
+            
+            <div id="state-msg">MEMORIZE</div>
+
+            <div class="sequence-display" id="sequence-display">
+                <!-- Words injected here -->
+            </div>
+
+            <div class="typing-section" id="typing-section">
+                <div style="color: var(--text-secondary); margin-bottom: 10px;">Type the highlighted word:</div>
+                <input type="text" id="visible-input" class="input-box" autocomplete="off" disabled>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Profile API
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+
+        let difficulty = 'medium';
+        const diffConfig = {
+            easy: { flashTimeMs: 4000, startLength: 1 },
+            medium: { flashTimeMs: 2500, startLength: 2 },
+            hard: { flashTimeMs: 1200, startLength: 3 }
+        };
+
+        function updateMaxLevel() {
+            let key = 'matrixMax_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) profileData.profiles[currentUser][key] = 1;
+            document.getElementById('max-level').textContent = profileData.profiles[currentUser][key];
+        }
+        updateMaxLevel();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                difficulty = btn.dataset.diff;
+                updateMaxLevel();
+            });
+        });
+
+        const wordPool = ["alpha", "beta", "gamma", "delta", "echo", "neon", "cyber", "grid", "node", "link", "byte", "loop", "core", "disk", "data", "wire", "chip", "port", "void", "star", "moon", "sun", "iron", "gold", "ruby", "blue", "red", "dark", "light", "fast", "slow", "run", "jump", "hide", "seek"];
+
+        let isPlaying = false;
+        let level = 1;
+        let lives = 3;
+        let sequence = [];
+        let currentWordIndex = 0; // The word the player is currently typing
+        let stateTimeout;
+
+        const seqDisplay = document.getElementById('sequence-display');
+        const inputMap = document.getElementById('visible-input');
+        const typeSection = document.getElementById('typing-section');
+        const stateMsg = document.getElementById('state-msg');
+        const playOverlay = document.getElementById('play-overlay');
+        const endTitle = document.getElementById('end-title');
+
+        function generateSequence() {
+            sequence = [];
+            // Sequence length starts at baseline + level - 1
+            let len = diffConfig[difficulty].startLength + (level - 1);
+            for(let i=0; i<len; i++) {
+                sequence.push(wordPool[Math.floor(Math.random() * wordPool.length)]);
+            }
+        }
+
+        function renderSequence(hidden = false) {
+            seqDisplay.innerHTML = '';
+            for(let i=0; i<sequence.length; i++) {
+                let div = document.createElement('div');
+                div.className = 'matrix-word';
+                if (hidden) {
+                    div.classList.add('hidden');
+                    // show question marks as hint for length
+                    let q = ""; for(let c=0;c<sequence[i].length;c++) q+="?";
+                    div.textContent = q;
+                } else {
+                    div.textContent = sequence[i];
+                }
+                
+                // If player is typing, highlight the current box
+                if (hidden && i === currentWordIndex) {
+                    div.style.borderColor = '#8b5cf6';
+                    div.style.boxShadow = '0 0 15px rgba(139, 92, 246, 0.5)';
+                }
+
+                div.id = `seq-word-${i}`;
+                seqDisplay.appendChild(div);
+            }
+        }
+
+        function startRound() {
+            document.getElementById('level-display').textContent = level;
+            generateSequence();
+            renderSequence(false); // Show words
+            
+            typeSection.style.opacity = '0';
+            inputMap.disabled = true;
+            inputMap.value = "";
+            stateMsg.textContent = "MEMORIZE...";
+            stateMsg.style.color = '#8b5cf6';
+            
+            // Flash timer
+            let flashTime = diffConfig[difficulty].flashTimeMs + (level * 200); // Gets slightly longer as sequence grows
+            
+            stateTimeout = setTimeout(() => {
+                currentWordIndex = 0;
+                renderSequence(true); // Hide words
+                stateMsg.textContent = "TYPE SEQUENCE";
+                stateMsg.style.color = '#10b981';
+                
+                typeSection.style.opacity = '1';
+                inputMap.disabled = false;
+                inputMap.focus();
+                
+            }, flashTime);
+        }
+
+        inputMap.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault(); // stop space character
+                submitWord();
+            }
+        });
+
+        function submitWord() {
+            let typed = inputMap.value.trim().toLowerCase();
+            let target = sequence[currentWordIndex].toLowerCase();
+            let wordBox = document.getElementById(`seq-word-${currentWordIndex}`);
+            
+            if (typed === target) {
+                // Correct
+                wordBox.classList.remove('hidden');
+                wordBox.classList.add('success');
+                wordBox.textContent = sequence[currentWordIndex];
+                wordBox.style.boxShadow = 'none';
+
+                inputMap.value = "";
+                currentWordIndex++;
+
+                if (currentWordIndex >= sequence.length) {
+                    // Round Won
+                    inputMap.disabled = true;
+                    stateMsg.textContent = "ACCESS GRANTED";
+                    stateMsg.style.color = '#10b981';
+                    level++;
+                    
+                    let key = 'matrixMax_' + difficulty;
+                    if(level > profileData.profiles[currentUser][key]) {
+                        profileData.profiles[currentUser][key] = level;
+                        localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+                        updateMaxLevel();
+                    }
+
+                    setTimeout(startRound, 1500);
+                } else {
+                    // Next word
+                    renderSequence(true); // re-renders to move highlight box
+                    document.getElementById(`seq-word-${currentWordIndex-1}`).classList.remove('hidden');
+                    document.getElementById(`seq-word-${currentWordIndex-1}`).classList.add('success');
+                    document.getElementById(`seq-word-${currentWordIndex-1}`).textContent = sequence[currentWordIndex-1];
+                }
+            } else {
+                // Wrong
+                wordBox.classList.remove('hidden');
+                wordBox.classList.add('error');
+                wordBox.textContent = sequence[currentWordIndex]; // reveal right answer
+                
+                inputMap.disabled = true;
+                lives--;
+                updateLivesUI();
+                
+                stateMsg.textContent = "SEQUENCE FAILED";
+                stateMsg.style.color = '#ef4444';
+                navigator.vibrate?.(200);
+
+                if (lives <= 0) {
+                    setTimeout(() => {
+                        isPlaying = false;
+                        playOverlay.style.display = 'flex';
+                        endTitle.style.display = 'block';
+                        document.getElementById('play-btn').innerHTML = '<i class="fas fa-redo"></i>';
+                    }, 1500);
+                } else {
+                    setTimeout(startRound, 2000); // Retry round
+                }
+            }
+        }
+
+        function updateLivesUI() {
+            let html = '';
+            for(let i=0; i<3; i++) {
+                if (i < lives) html += '<i class="fas fa-heart"></i> ';
+                else html += '<i class="far fa-heart"></i> ';
+            }
+            document.getElementById('lives-display').innerHTML = html;
+        }
+
+        document.getElementById('game-container').addEventListener('click', () => { if(isPlaying && !inputMap.disabled) inputMap.focus(); });
+
+        document.getElementById('play-btn').addEventListener('click', () => {
+            playOverlay.style.display = 'none';
+            endTitle.style.display = 'none';
+            level = 1; lives = 3; updateLivesUI();
+            isPlaying = true;
+            startRound();
+        });
+
+    </script>
+</body>
+</html>

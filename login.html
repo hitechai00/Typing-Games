@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .login-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .login-container .logo {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            justify-content: center;
+        }
+
+        .login-form {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+            gap: 5px;
+        }
+
+        .input-group label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .input-group input {
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: 2px solid var(--border-color);
+            background-color: var(--btn-bg);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px var(--focus-ring);
+        }
+
+        .login-btn {
+            margin-top: 10px;
+            width: 100%;
+            padding: 14px;
+            font-size: 1.1rem;
+        }
+
+        #login-error {
+            color: var(--incorrect-color);
+            font-size: 0.9rem;
+            margin-top: -5px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container login-container">
+        <div class="logo">
+            <i class="fas fa-keyboard"></i> TypeFlow
+        </div>
+        
+        <form class="login-form" id="login-form">
+            <div class="input-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" placeholder="Enter your name" required autocomplete="name">
+            </div>
+            <div class="input-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="Enter your Gmail" required autocomplete="email">
+            </div>
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter your password" required autocomplete="current-password">
+            </div>
+            <p id="login-error">Please fill out all fields correctly.</p>
+            <button type="submit" class="primary-btn login-btn">Login / Sign Up</button>
+            <button type="button" id="skip-btn" class="primary-btn login-btn" style="background-color: var(--border-color); color: var(--text-primary); margin-top: 5px;">Skip (Play as Guest)</button>
+        </form>
+    </div>
+
+    <script>
+        // Apply saved theme
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+
+        // Handle login
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById('email');
+            const nameInput = document.getElementById('name');
+            const passwordInput = document.getElementById('password');
+
+            const emailValue = emailInput.value.trim();
+            const nameValue = nameInput.value.trim();
+            const passValue = passwordInput.value.trim();
+            const errorMsg = document.getElementById('login-error');
+
+            if(emailValue && nameValue && passValue) {
+                // For now, save to local storage (server mock)
+                localStorage.setItem('userEmail', emailValue);
+                localStorage.setItem('userName', nameValue);
+                localStorage.setItem('userPass', passValue);
+                window.location.href = 'index.html';
+            } else {
+                errorMsg.style.display = 'block';
+            }
+        });
+
+        document.getElementById('skip-btn').addEventListener('click', function() {
+            window.location.href = 'index.html';
+        });
+
+        // Redirect if already logged in
+        if(localStorage.getItem('userEmail')) {
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

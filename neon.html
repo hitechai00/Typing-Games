@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Defender - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .game-stats { display: flex; gap: 20px; font-weight: 600; color: #fff; font-size: 1.2rem; }
+        .game-canvas-container { 
+            width: 100%; height: 60vh; 
+            background: #09090b;
+            border-radius: 16px; border: 2px solid #a855f7;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+            position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .play-btn {
+            font-size: 2rem; background: #9333ea; color: white;
+            border: none; border-radius: 50%; width: 80px; height: 80px;
+            cursor: pointer; transition: transform 0.2s;
+            box-shadow: 0 0 15px #c084fc;
+            z-index: 10;
+        }
+        .play-btn:hover { transform: scale(1.1); box-shadow: 0 0 25px #c084fc; }
+        .pause-btn {
+            position: absolute; top: 15px; right: 15px;
+            font-size: 1.5rem; background: #18181b; color: #fff;
+            border: 1px solid #9333ea; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; display: none; z-index:10;
+        }
+        #game-over-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 20; color: white;
+        }
+        .game-over-btn {
+            margin-top: 20px; padding: 10px 20px; font-size: 1.2rem; background: #9333ea;
+            color: white; border: none; border-radius: 8px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1100px;">
+        <header>
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: #a1a1aa; text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #c084fc;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="game-header">
+            <div>
+                <h1 style="color: #fff; margin-bottom: 5px; text-shadow: 0 0 10px #c084fc;">Neon Defender <i class="fas fa-shield-alt"></i></h1>
+                <p style="color: #a1a1aa;">Defend the core by typing the incoming enemy words.</p>
+                <div class="diff-container" style="margin-top: 10px; margin-left: 0; background: #18181b;">
+                    <button class="diff-btn" data-diff="easy">Easy</button>
+                    <button class="diff-btn active" data-diff="medium">Medium</button>
+                    <button class="diff-btn" data-diff="hard">Hard</button>
+                </div>
+            </div>
+            <div class="game-stats">
+                <div>Lives: <span id="current-lives" style="color: #ef4444;"></span></div>
+                <div>Wave: <span id="current-wave" style="color: #c084fc;">1</span></div>
+                <div>Max Wave: <span id="highest-wave" style="color: #f472b6;">1</span></div>
+            </div>
+        </div>
+
+        <div class="game-canvas-container" id="game-container">
+            <button class="play-btn" id="play-btn"><i class="fas fa-play"></i></button>
+            <button class="pause-btn" id="pause-btn"><i class="fas fa-pause"></i></button>
+            
+            <div id="game-over-screen">
+                <h2 style="font-size: 3rem; margin-bottom: 10px; color: #ef4444; text-shadow: 0 0 20px #ef4444;">CORE BREACHED</h2>
+                <div style="font-size: 1.5rem;">Survived to Wave: <span id="final-wave">1</span></div>
+                <button class="game-over-btn" id="restart-btn">Try Again</button>
+            </div>
+
+             <canvas id="gameCanvas" style="width: 100%; height: 100%; position: absolute; top:0; left:0; pointer-events:none;"></canvas>
+        </div>
+        
+        <input type="text" id="hidden-input" style="opacity:0; position:absolute; left:-1000px;" autocomplete="off">
+    </div>
+
+    <script>
+        document.documentElement.setAttribute('data-theme', 'dark');
+
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+        
+        let difficulty = 'medium';
+
+        function updateHighWaveUI() {
+            let key = 'neonHighWave_' + difficulty;
+            if (!profileData.profiles[currentUser][key]) {
+                if (difficulty === 'medium' && profileData.profiles[currentUser].neonHighWave) {
+                    profileData.profiles[currentUser][key] = profileData.profiles[currentUser].neonHighWave; 
+                } else {
+                    profileData.profiles[currentUser][key] = 1;
+                }
+            }
+            document.getElementById('highest-wave').textContent = profileData.profiles[currentUser][key];
+        }
+        updateHighWaveUI();
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isPlaying) return;
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                difficulty = btn.dataset.diff;
+                updateHighWaveUI();
+                resetGame(); // Apply new speeds instantly
+            });
+        });
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hiddenInput = document.getElementById('hidden-input');
+        const playBtn = document.getElementById('play-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const restartBtn = document.getElementById('restart-btn');
+
+        let isPlaying = false;
+        let animationId;
+        let lastTime = 0;
+
+        let wave = 1;
+        let enemiesKilled = 0;
+        let enemiesPerWave = 10;
+        let baseSpeed = 20;
+        let lives = 5;
+
+        let enemies = [];
+        let particles = [];
+        let lasers = []; // Visual lasers
+        let currentTarget = null;
+        let spawnTimer = 0;
+        let healthTimer = 0;
+        let spawnRate = 3000;
+
+        function updateLivesUI() {
+            let html = '';
+            for(let i=0; i<5; i++) {
+                if(i < lives) html += '<i class="fas fa-heart"></i> ';
+                else html += '<i class="far fa-heart"></i> ';
+            }
+            document.getElementById('current-lives').innerHTML = html;
+        }
+        updateLivesUI();
+
+        const dictionary = [
+            "synth", "retro", "neon", "grid", "vapor", "wave", "cyber", "punk", "laser", "core", 
+            "disk", "node", "byte", "hack", "glow", "pulse", "drive", "data", "matrix", "nexus",
+            "circuit", "wire", "chip", "code", "glitch", "pixel", "mainframe", "port", "jack", "link",
+            "modem", "router", "signal", "bandwidth", "upload", "download", "stream", "server", "proxy",
+            "firewall", "breach", "virus", "worm", "trojan", "malware", "crypto", "hash", "token", "key",
+            "access", "denied", "granted", "system", "override", "reboot", "power", "surge", "shock",
+            "static", "noise", "frequency", "channel", "broadcast", "transmit", "receive", "analog", "digital",
+            "hologram", "avatar", "virtual", "reality", "sim", "clone", "droid", "bot", "mech", "armor",
+            "blade", "katana", "gun", "plasma", "beam", "shield", "force", "field", "charge", "blast"
+        ];
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let coreX = 0, coreY = 0;
+
+        function spawnEnemy(isHealth = false) {
+            const text = isHealth ? "health" : dictionary[Math.floor(Math.random() * dictionary.length)];
+            ctx.font = isHealth ? "bold 24px Fira Code" : "bold 20px Fira Code";
+            const w = ctx.measureText(text).width;
+            
+            // Randomly pick an edge (top, left, right)
+            let x, y;
+            const edge = Math.floor(Math.random() * 3);
+            if (edge === 0) { // top
+                x = Math.random() * canvas.width; y = -30;
+            } else if (edge === 1) { // left
+                x = -w; y = Math.random() * (canvas.height/2);
+            } else { // right
+                x = canvas.width + w; y = Math.random() * (canvas.height/2);
+            }
+
+            // Vector to core
+            const dx = coreX - x;
+            const dy = coreY - y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const speed = baseSpeed + (Math.random() * 10) + (isHealth ? 10 : 0);
+
+            enemies.push({
+                text: text, typed: "", x: x, y: y,
+                vx: (dx/dist) * speed, vy: (dy/dist) * speed,
+                width: w, color: isHealth ? '#ef4444' : '#f472b6', warning: false, isHealth: isHealth
+            });
+        }
+
+        function spawnExplosion(x, y, color) {
+            for(let i=0; i<20; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    life: 1.0, color: color
+                });
+            }
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            
+            let key = 'neonHighWave_' + difficulty;
+            if (wave > profileData.profiles[currentUser][key]) {
+                profileData.profiles[currentUser][key] = wave;
+                localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+                document.getElementById('highest-wave').textContent = wave;
+            }
+            
+            document.getElementById('final-wave').textContent = wave;
+            gameOverScreen.style.display = 'flex';
+            pauseBtn.style.display = 'none';
+        }
+
+        const diffConfig = {
+            easy: { baseSpeed: 5, enemiesPerWave: 15, spawnRate: 4500 }, // Very Slow
+            medium: { baseSpeed: 25, enemiesPerWave: 10, spawnRate: 3000 },
+            hard: { baseSpeed: 55, enemiesPerWave: 20, spawnRate: 1500 } // Very Fast
+        };
+
+        function resetGame() {
+            wave = 1; enemiesKilled = 0; 
+            enemiesPerWave = diffConfig[difficulty].enemiesPerWave;
+            baseSpeed = diffConfig[difficulty].baseSpeed; 
+            spawnRate = diffConfig[difficulty].spawnRate; 
+            lives = 5;
+            enemies = []; particles = []; lasers = []; currentTarget = null;
+            healthTimer = 0;
+            hiddenInput.value = "";
+            document.getElementById('current-wave').textContent = wave;
+            updateLivesUI();
+            gameOverScreen.style.display = 'none';
+        }
+
+        hiddenInput.addEventListener('input', (e) => {
+            if (!isPlaying) return;
+            const val = hiddenInput.value.toLowerCase();
+            if (val.length === 0) return;
+
+            if (currentTarget) {
+                if (currentTarget.text.startsWith(val)) {
+                    currentTarget.typed = val;
+                    lasers.push({ life: 0.2, ex: currentTarget.x, ey: currentTarget.y }); // Shoot minor laser
+                    if (val === currentTarget.text) {
+                        spawnExplosion(currentTarget.x, currentTarget.y, currentTarget.isHealth ? '#ef4444' : '#c084fc');
+                        
+                        if (currentTarget.isHealth) {
+                            lives = Math.min(5, lives + 1);
+                            updateLivesUI();
+                        } else {
+                            enemiesKilled++;
+                            if (enemiesKilled >= enemiesPerWave) advanceWave();
+                        }
+                        
+                        enemies = enemies.filter(e => e !== currentTarget);
+                        currentTarget = null;
+                        hiddenInput.value = "";
+                    }
+                } else {
+                    hiddenInput.value = currentTarget.typed; // error lock
+                }
+            } else {
+                let possible = enemies.filter(e => e.text.startsWith(val));
+                if (possible.length > 0) {
+                    // target closest to core
+                    possible.sort((a,b) => {
+                        let da = Math.pow(a.x-coreX,2)+Math.pow(a.y-coreY,2);
+                        let db = Math.pow(b.x-coreX,2)+Math.pow(b.y-coreY,2);
+                        return da - db;
+                    });
+                    currentTarget = possible[0];
+                    currentTarget.typed = val;
+                    currentTarget.color = currentTarget.isHealth ? '#ef4444' : '#c084fc'; // target lock color
+                    lasers.push({ life: 0.2, ex: currentTarget.x, ey: currentTarget.y });
+                    
+                    if (val === currentTarget.text) {
+                        spawnExplosion(currentTarget.x, currentTarget.y, currentTarget.isHealth ? '#ef4444' : '#c084fc');
+                        
+                        if (currentTarget.isHealth) {
+                            lives = Math.min(5, lives + 1);
+                            updateLivesUI();
+                        } else {
+                            enemiesKilled++; 
+                            if (enemiesKilled >= enemiesPerWave) advanceWave();
+                        }
+                        
+                        enemies = enemies.filter(e => e !== currentTarget);
+                        currentTarget = null; hiddenInput.value = "";
+                    }
+                } else {
+                    hiddenInput.value = "";
+                }
+            }
+        });
+
+        function advanceWave() {
+            wave++;
+            enemiesKilled = 0;
+            enemiesPerWave += 5;
+            baseSpeed += 5;
+            spawnRate = Math.max(1000, spawnRate - 200);
+            document.getElementById('current-wave').textContent = wave;
+            
+            // Core burst effect on wave advance
+            spawnExplosion(coreX, coreY, '#38bdf8');
+        }
+
+        function update(dt) {
+            coreX = canvas.width / 2;
+            coreY = canvas.height - 40;
+
+            spawnTimer += dt;
+            healthTimer += dt;
+
+            if (spawnTimer >= spawnRate) {
+                spawnEnemy(false); spawnTimer = 0;
+            }
+
+            if (healthTimer >= 90000) { // 1:30 minutes
+                spawnEnemy(true);
+                healthTimer = 0;
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.x += e.vx * (dt/1000);
+                e.y += e.vy * (dt/1000);
+                
+                let distToCore = Math.sqrt(Math.pow(e.x - coreX, 2) + Math.pow(e.y - coreY, 2));
+                
+                // Warning state if close
+                if (distToCore < 150) e.warning = true;
+
+                if (distToCore < 40) { // Core hit Radius
+                    spawnExplosion(coreX, coreY, '#ef4444');
+                    
+                    if (!e.isHealth) {
+                        lives--;
+                        updateLivesUI();
+                    }
+                    
+                    if (currentTarget === e) {
+                        currentTarget = null;
+                        hiddenInput.value = "";
+                    }
+                    enemies.splice(i, 1);
+                    
+                    if (lives <= 0) {
+                        gameOver();
+                        return;
+                    }
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.life -= dt/1000;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                lasers[i].life -= dt/1000;
+                if (lasers[i].life <= 0) lasers.splice(i, 1);
+            }
+        }
+
+        let timeOffset = 0;
+        function draw() {
+            timeOffset += 0.05;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineCap = 'round';
+
+            // Draw Core
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#9333ea';
+            ctx.fillStyle = '#c084fc';
+            ctx.beginPath();
+            ctx.arc(coreX, coreY, 30 + Math.sin(timeOffset) * 5, 0, Math.PI*2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(coreX, coreY, 15, 0, Math.PI*2);
+            ctx.fill();
+
+            // Draw lasers
+            ctx.lineWidth = 4;
+            for (let l of lasers) {
+                ctx.strokeStyle = `rgba(192, 132, 252, ${l.life * 5})`;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#c084fc';
+                ctx.beginPath();
+                ctx.moveTo(coreX, coreY);
+                ctx.lineTo(l.ex, l.ey);
+                ctx.stroke();
+            }
+
+            // Draw Enemies
+            ctx.font = "bold 20px Fira Code";
+            ctx.textAlign = "center";
+            for (let e of enemies) {
+                ctx.shadowBlur = 15;
+                let color = e === currentTarget ? '#c084fc' : (e.warning ? '#ef4444' : '#f472b6');
+                if (e.warning && Math.sin(timeOffset*5) > 0) color = '#fff'; // blink if near
+                
+                ctx.shadowColor = color;
+                ctx.fillStyle = color;
+                
+                // Ship shape (triangle or cross/heart shape if health)
+                ctx.beginPath();
+                if (e.isHealth) {
+                    ctx.arc(e.x - 5, e.y - 15, 6, 0, Math.PI, true);
+                    ctx.arc(e.x + 5, e.y - 15, 6, 0, Math.PI, true);
+                    ctx.lineTo(e.x, e.y - 5);
+                } else {
+                    ctx.moveTo(e.x, e.y - 15);
+                    ctx.lineTo(e.x - 10, e.y + 10);
+                    ctx.lineTo(e.x + 10, e.y + 10);
+                }
+                ctx.fill();
+
+                // Text
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = e.isHealth ? '#fca5a5' : '#e2e8f0';
+                ctx.fillText(e.text, e.x, e.y - 25);
+                
+                if (e.typed.length > 0) {
+                    ctx.fillStyle = e.isHealth ? '#ef4444' :'#38bdf8';
+                    let w = ctx.measureText(e.text).width;
+                    let typedW = ctx.measureText(e.typed).width;
+                    // Try to align typed text roughly
+                    ctx.fillText(e.typed, e.x - (w/2) + (typedW/2), e.y - 25);
+                }
+            }
+
+            // Draw Particles
+            for(let p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, Math.random()*3 + 1, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+            ctx.shadowBlur = 0;
+        }
+
+        function gameLoop(timestamp) {
+            if (!isPlaying) return;
+            let dt = timestamp - lastTime;
+            lastTime = timestamp;
+            if (dt > 100) dt = 16; 
+
+            update(dt);
+            draw();
+
+            if (isPlaying) requestAnimationFrame(gameLoop);
+        }
+
+        playBtn.addEventListener('click', () => {
+            playBtn.style.display = 'none'; pauseBtn.style.display = 'block';
+            lastTime = performance.now(); isPlaying = true; hiddenInput.focus();
+            animationId = requestAnimationFrame(gameLoop);
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            playBtn.style.display = 'block'; pauseBtn.style.display = 'none';
+            isPlaying = false;
+        });
+
+        restartBtn.addEventListener('click', () => {
+            resetGame();
+            playBtn.style.display = 'none'; pauseBtn.style.display = 'block';
+            lastTime = performance.now(); isPlaying = true; hiddenInput.focus();
+            animationId = requestAnimationFrame(gameLoop);
+        });
+        
+        // click canvas to focus
+        canvas.addEventListener('click', () => { if(isPlaying) hiddenInput.focus(); });
+    </script>
+</body>
+</html>

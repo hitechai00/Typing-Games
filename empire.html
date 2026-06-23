@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Typing Empire 3D - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="words.js"></script>
+    <style>
+        .empire-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .empire-stats { display: flex; gap: 20px; font-weight: 600; color: var(--text-primary); font-size: 1.2rem; }
+        
+        .layout { display: flex; flex-direction: column; gap: 15px; height: calc(100vh - 160px); }
+
+        .city-view {
+            width: 100%; flex-grow: 1; min-height: 350px;
+            border-radius: 16px; border: 2px solid var(--border-color);
+            position: relative; overflow: hidden; background: #87CEEB;
+        }
+        
+        #city-ui-overlay {
+            position: absolute; top: 10px; right: 10px; pointer-events: none;
+            background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px; color: white;
+            font-size: 0.9rem; z-index: 10;
+        }
+
+        .builder-hud {
+            display: flex; flex-direction: column; background: var(--container-bg);
+            border-radius: 12px; border: 1px solid var(--border-color); overflow: hidden;
+        }
+
+        #category-tabs {
+            display: flex; overflow-x: auto; scrollbar-width: none; background: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .cat-tab {
+            padding: 10px 15px; background: transparent; border: none; font-weight: 600;
+            color: var(--text-secondary); cursor: pointer; font-size: 0.9rem; white-space: nowrap;
+            border-bottom: 2px solid transparent; flex-shrink: 0; outline: none;
+        }
+        .cat-tab.active { color: #f59e0b; border-bottom: 2px solid #f59e0b; }
+        .cat-tab:hover:not(.active) { color: var(--text-primary); }
+
+        #card-scroll {
+            display: flex; gap: 10px; padding: 12px; overflow-x: auto; scrollbar-width: thin;
+        }
+
+        .build-card {
+            background: var(--btn-bg); padding: 8px 15px; border-radius: 8px; cursor: pointer;
+            border: 2px solid transparent; min-width: 125px; text-align: center; flex-shrink: 0;
+            user-select: none; transition: transform 0.1s;
+        }
+        .build-card.selected { border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+        .build-card:hover:not(.selected) { transform: translateY(-2px); }
+        
+        .build-title { font-weight: 600; color: var(--text-primary); font-size: 0.95rem; margin-bottom: 2px; }
+        .build-cost { color: #f59e0b; font-size: 0.85rem; font-weight: bold; }
+        
+        .typing-section {
+            background: var(--container-bg); border-radius: 16px; border: 2px solid var(--border-color);
+            padding: 20px 25px; display: flex; flex-direction: column; align-items: center;
+            position: relative; flex-shrink: 0;
+        }
+
+        #typing-blueprint {
+            font-size: 1.5rem; font-family:'Fira Code', monospace; color: var(--text-secondary); 
+            line-height: 1.5; max-width: 900px; margin-bottom: 15px; text-align: left; width: 100%;
+        }
+
+        .typing-char.correct { color: #f59e0b; }
+        .typing-char.error { color: #ef4444; text-decoration: underline; background: rgba(239, 68, 68, 0.2); }
+        .typing-char.current { border-bottom: 2px solid #f59e0b; }
+
+        input#hidden-input { position: absolute; left: -9999px; opacity: 0; }
+        
+        .reward-popup {
+            position: absolute; color: #f59e0b; font-weight: bold; font-size: 2rem;
+            pointer-events: none; animation: floatUpReward 1.5s ease-out forwards;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.5); z-index: 100; font-family: Outfit, sans-serif;
+        }
+        
+        .combo-meter {
+            display: flex; align-items: center; gap: 10px; font-size: 1.1rem; color: var(--text-primary); font-weight: 700;
+        }
+        .combo-number { color: #8b5cf6; font-size: 1.4rem; transition: transform 0.1s; }
+        .combo-number.pop { transform: scale(1.3); }
+
+        @keyframes floatUpReward {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            50% { transform: translateY(-40px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1); opacity: 0; }
+        }
+        
+        #tooltip {
+            display: none; position: absolute; pointer-events: none; z-index: 200;
+            background: var(--btn-bg); border: 1px solid var(--border-color);
+            color: var(--text-primary); padding: 10px; border-radius: 8px;
+            width: 200px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 0.9rem;
+        }
+
+        #upgrade-modal {
+            display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            background: var(--container-bg); padding: 20px; border-radius: 12px;
+            border: 2px solid var(--border-color); z-index: 50; color: var(--text-primary);
+            width: 300px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container" style="max-width: 1400px; height: 100vh; padding: 20px;">
+        <header style="margin-bottom: 10px;">
+            <div class="logo">
+                <a href="games.html" class="logo-text" style="display: flex; align-items: center; gap: 8px; font-size: 1.6rem; color: var(--text-secondary); text-decoration: none;">
+                    <i class="fas fa-arrow-left"></i> Games
+                </a>
+            </div>
+            <div class="header-right" style="display: flex; gap: 15px; align-items: center;">
+                <div style="font-weight: 600; color: #f59e0b;">
+                    <i class="fas fa-user-circle"></i> <span id="player-profile">Guest</span>
+                </div>
+                <button id="theme-toggle" class="icon-btn"><i class="fas fa-moon"></i></button>
+            </div>
+        </header>
+
+        <div class="empire-header">
+            <div>
+                <h1 style="color: var(--text-primary); margin-bottom: 2px;">Typing Empire 3D Mega <i class="fas fa-city" style="color:#f59e0b;"></i></h1>
+                <p style="color: var(--text-secondary); font-size:0.9rem;">Type to earn coins. Level up your buildings and expand across the infinite grid.</p>
+            </div>
+            <div class="empire-stats">
+                <div>Coins: <i class="fas fa-coins" style="color: #f59e0b;"></i> <span id="coin-amount" style="color: #d97706;">0</span></div>
+                <div>Population: <i class="fas fa-users" style="color: #3b82f6;"></i> <span id="population-amount" style="color: #2563eb;">0</span></div>
+            </div>
+        </div>
+
+        <div class="layout">
+            <!-- Top: 3D City View Container -->
+            <div class="city-view" id="city-container">
+                <div id="city-ui-overlay">
+                    <div>Earnings Mod: <span id="overlay-mod" style="color:#10b981;">1.0x</span></div>
+                    <div>Costs Mod: <span id="overlay-cost" style="color:#ef4444;">1.0x</span></div>
+                </div>
+                
+                <div id="upgrade-modal">
+                     <h3 id="upg-title" style="margin-top:0;">House Lv1</h3>
+                     <p id="upg-desc" style="color:var(--text-secondary); font-size:0.9rem; margin:10px 0;">Max Level Reached.</p>
+                     <p id="upg-cost-wrap">Cost: <span id="upg-cost" style="color:#f59e0b; font-weight:bold;">250</span></p>
+                     <div style="display:flex; gap:10px; margin-top:15px;">
+                         <button id="upg-btn" style="flex:1; padding:8px; background:#10b981; border:none; border-radius:6px; color:white; font-weight:bold; cursor:pointer;">Upgrade</button>
+                         <button id="upg-dem-btn" style="flex:1; padding:8px; background:#ef4444; border:none; border-radius:6px; color:white; font-weight:bold; cursor:pointer;">Demolish</button>
+                         <button id="upg-cancel" style="padding:8px; background:#6b7280; border:none; border-radius:6px; color:white; cursor:pointer;">Close</button>
+                     </div>
+                </div>
+            </div>
+
+            <!-- Middle: Store HUD -->
+            <div class="builder-hud" id="builder-hud">
+                <div id="category-tabs"></div>
+                <div id="card-scroll"></div>
+            </div>
+
+            <!-- Bottom: Typing Area -->
+            <div class="typing-section" id="typing-area">
+                <div style="display:flex; justify-content:space-between; width:100%; align-items:flex-end; margin-bottom:10px;">
+                    <div style="font-weight:600; color:var(--text-primary);"><i class="fas fa-keyboard"></i> Typer (Random Words):</div>
+                    <div class="combo-meter">Combo: <span class="combo-number" id="combo-display">x1.0</span></div>
+                </div>
+                <div id="typing-blueprint"></div>
+                <div style="display:flex; justify-content:space-between; width:100%; color:var(--text-secondary); font-size:0.9rem;">
+                    <div>WPM: <span id="wpm-display" style="color: #38bdf8; font-weight:bold;">0</span></div>
+                    <div>City Bonus: <span id="mult-display" style="color: #10b981; font-weight:bold;">+0%</span></div>
+                </div>
+                <input type="text" id="hidden-input" autocomplete="off">
+            </div>
+            
+            <div id="tooltip"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CORE SETUP ---
+        const root = document.documentElement;
+        let savedTheme = localStorage.getItem('theme') || 'light';
+        root.setAttribute('data-theme', savedTheme);
+        document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        
+        let profileData = JSON.parse(localStorage.getItem('typeflow_profiles')) || { profiles: { "Guest": { created: Date.now() } }, current: "Guest" };
+        const currentUser = profileData.current;
+        document.getElementById('player-profile').textContent = currentUser;
+
+        // --- 2. GAME DATA & BUILDINGS JSON ---
+        const GRID_SIZE = 30; // Expanded to 30x30 organically!
+        const CELL_SIZE = 10;
+        let empireState = { coins: 1500, grid: {} }; 
+        let population = 0, bonusMod = 0, costMod = 0, comboMult = 1.0, streak = 0;
+
+        const BUILDINGS = {
+            'empty': { cat: 'Tools', name: 'Demolish', icon: 'fa-eraser', cost: 0 },
+            'road': { cat: 'Tools', name: 'Road', icon: 'fa-road', cost: 10, viz: { type: 'road' } },
+            
+            'hut': { cat: 'Residential', name: 'Hut', icon: 'fa-campground', cost: 50, pop: 2, viz: { w:3, h:2, d:3, color: '#d1d5db', roof: '#78350f' }, desc: "Basic tiny home." },
+            'house': { cat: 'Residential', name: 'House', icon: 'fa-home', cost: 150, pop: 5, viz: { w:6, h:4, d:6, color: '#fca5a5', roof: '#b91c1c' }, desc: "Standard living." },
+            'villa': { cat: 'Residential', name: 'Villa', icon: 'fa-house-chimney-window', cost: 400, pop: 15, viz: { w:8, h:5, d:8, color: '#fffbeb', roof: '#0369a1' }, desc: "Luxurious home." },
+            'apt': { cat: 'Residential', name: 'Apartment', icon: 'fa-building', cost: 800, pop: 35, viz: { w:8, h:12, d:8, color: '#cbd5e1', flatRoof: true, glass: true }, desc: "High density living." },
+            'luxury': { cat: 'Residential', name: 'Luxury Tower', icon: 'fa-city', cost: 2500, pop: 120, viz: { w:7, h:25, d:7, color: '#e2e8f0', flatRoof: true, glass: true }, desc: "Premium skyline living." },
+            
+            'shop': { cat: 'Commercial', name: 'Shop', icon: 'fa-store', cost: 300, mod: 0.05, pSec: 5, pAmt: 1, viz: { w:6, h:3, d:4, color: '#fef08a', sign: true }, desc: "1 coin/5s." },
+            'supermarket': { cat: 'Commercial', name: 'Supermarket', icon: 'fa-basket-shopping', cost: 900, mod: 0.15, pSec: 8, pAmt: 8, viz: { w:9, h:4, d:8, color: '#fef08a', sign: true }, desc: "8 coins/8s." },
+            'mall': { cat: 'Commercial', name: 'Mall', icon: 'fa-shop', cost: 2000, mod: 0.3, pSec: 10, pAmt: 25, viz: { w:9, h:8, d:9, color: '#fde047', sign: true, glass: true }, desc: "25 coins/10s." },
+            'office': { cat: 'Commercial', name: 'Office', icon: 'fa-briefcase', cost: 4000, mod: 0.6, pSec: 15, pAmt: 50, viz: { w:6, h:18, d:6, color: '#bfdbfe', flatRoof: true, glass: true }, desc: "50 coins/15s." },
+            'bank': { cat: 'Commercial', name: 'Bank', icon: 'fa-building-columns', cost: 8000, mod: 1.2, pSec: 20, pAmt: 150, viz: { w:8, h:10, d:8, color: '#ffffff', pillars: true }, desc: "150 coins/20s." },
+            
+            'factory': { cat: 'Industrial', name: 'Factory', icon: 'fa-industry', cost: 1200, costmod: 0.05, pSec: 15, pAmt: 100, viz: { w:8, h:5, d:8, color: '#9ca3af', chimneys: 2 }, desc: "Heavy production. 100c/15s." },
+            'power': { cat: 'Industrial', name: 'Power Plant', icon: 'fa-plug', cost: 3500, costmod: 0.15, pSec: 20, pAmt: 300, viz: { w:9, h:6, d:9, color: '#64748b', chimneys: 4 }, desc: "Massive output. 300c/20s." },
+            'warehouse': { cat: 'Industrial', name: 'Warehouse', icon: 'fa-warehouse', cost: 6000, costmod: 0.3, viz: { w:10, h:4, d:10, color: '#475569' }, desc: "Reduces base costs heavily." },
+            
+            'park': { cat: 'Recreation', name: 'Park', icon: 'fa-tree', cost: 300, mod: 0.05, viz: { w:9, h:0.2, d:9, color: '#22c55e', trees: 3 }, desc: "Small green space." },
+            'playground': { cat: 'Recreation', name: 'Playground', icon: 'fa-child-reaching', cost: 700, mod: 0.15, viz: { w:8, h:0.1, d:8, color: '#fbbf24', trees: 1 }, desc: "Kids area." },
+            'stadium': { cat: 'Recreation', name: 'Stadium', icon: 'fa-futbol', cost: 5000, mod: 0.8, viz: { w:9, h:4, d:9, color: '#ef4444', ring: true }, desc: "Huge boost to earnings." },
+            'cinema': { cat: 'Recreation', name: 'Cinema', icon: 'fa-film', cost: 1500, mod: 0.3, viz: { w:7, h:6, d:8, color: '#000000', sign: true }, desc: "Entertainment center." },
+            
+            'school': { cat: 'Government', name: 'School', icon: 'fa-graduation-cap', cost: 1000, pop: 10, mod: 0.1, viz: { w:8, h:3, d:6, color: '#fb923c', roof: '#ea580c' }, desc: "Basic education." },
+            'hospital': { cat: 'Government', name: 'Hospital', icon: 'fa-hospital', cost: 3000, pop: 50, mod: 0.2, viz: { w:8, h:10, d:8, color: '#ffffff', cross: true }, desc: "Healthcare provider." },
+            'police': { cat: 'Government', name: 'Police', icon: 'fa-shield-halved', cost: 2000, mod: 0.3, viz: { w:7, h:5, d:7, color: '#1e3a8a', flatRoof: true }, desc: "Security and stability." },
+            
+            'monument': { cat: 'Landmark', name: 'Monument', icon: 'fa-monument', cost: 10000, mod: 2.0, pSec: 30, pAmt: 500, viz: { w:4, h:15, d:4, color: '#cbd5e1', pyramid: true }, desc: "500c/30s." },
+            'skyscraper': { cat: 'Landmark', name: 'Skyscraper', icon: 'fa-arrow-up-right-dots', cost: 25000, pop: 1000, viz: { w:9, h:45, d:9, color: '#60a5fa', glass: true }, desc: "The ultimate housing structure." },
+            'techtower': { cat: 'Landmark', name: 'Tech Tower', icon: 'fa-satellite-dish', cost: 50000, mod: 10.0, pSec: 60, pAmt: 5000, viz: { w:6, h:30, d:6, color: '#c084fc', orb: true }, desc: "Apex. 5000c/60s." }
+        };
+
+        const CATEGORIES = ['Tools', 'Residential', 'Commercial', 'Industrial', 'Recreation', 'Government', 'Landmark'];
+        let currentBrush = 'house';
+        let currentCategory = 'Residential';
+
+        function getUpgradeStats(type, level) {
+            let b = BUILDINGS[type];
+            let mult = 1;
+            if(level===2) mult=1.5;
+            if(level===3) mult=2.25;
+            if(level===4) mult=3.5;
+            if(level===5) mult=5.5;
+
+            return {
+                pop: b.pop ? Math.floor(b.pop * mult) : 0,
+                mod: b.mod ? b.mod * mult : 0,
+                costmod: b.costmod ? Math.min(0.8, b.costmod * mult) : 0,
+                pAmt: b.pAmt ? Math.floor(b.pAmt * mult) : 0,
+                pSec: b.pSec || 0,
+                cost: Math.floor(b.cost * mult * 1.5)
+            };
+        }
+
+        // GUI Rendering
+        function renderHUD() {
+            const tabs = document.getElementById('category-tabs');
+            tabs.innerHTML = '';
+            CATEGORIES.forEach(c => {
+                let btn = document.createElement('button');
+                btn.className = `cat-tab ${c === currentCategory ? 'active' : ''}`;
+                btn.textContent = c;
+                btn.onclick = () => { currentCategory = c; renderHUD(); };
+                tabs.appendChild(btn);
+            });
+
+            const scroll = document.getElementById('card-scroll');
+            scroll.innerHTML = '';
+            
+            let actualCostMod = Math.max(0.2, 1.0 - costMod);
+            
+            Object.keys(BUILDINGS).forEach(key => {
+                const b = BUILDINGS[key];
+                if(b.cat !== currentCategory) return;
+                
+                const div = document.createElement('div');
+                div.className = `build-card ${currentBrush === key ? 'selected' : ''}`;
+                let cost = Math.floor(b.cost * actualCostMod);
+                
+                div.innerHTML = `<div class="build-title">${b.icon ? '<i class="fas '+b.icon+'"></i> ' : ''}${b.name}</div>
+                                 <div class="build-cost"><i class="fas fa-coins"></i> ${cost===0?'Free':cost}</div>`;
+                
+                div.onmouseenter = (e) => {
+                    let tt = document.getElementById('tooltip');
+                    tt.style.display = 'block';
+                    tt.style.left = Math.min(e.clientX, window.innerWidth - 210) + 'px';
+                    tt.style.top = (e.clientY - 90) + 'px';
+                    tt.innerHTML = `<strong style="color:#38bdf8">${b.name}</strong><br>
+                                    <span style="color:#f59e0b; font-weight:bold;"><i class="fas fa-coins"></i> ${cost===0?'Free':cost}</span><br>
+                                    <span style="font-size:0.8rem; color:#d1d5db;">${b.desc||'Placement tool.'}</span>`;
+                };
+                div.onmouseleave = () => { document.getElementById('tooltip').style.display='none'; };
+                
+                div.onclick = () => {
+                    currentBrush = key;
+                    renderHUD(); // updates selection visually
+                };
+                scroll.appendChild(div);
+            });
+        }
+
+        function calculateStats() {
+            population = 0; bonusMod = 0; costMod = 0;
+            
+            Object.values(empireState.grid).forEach(cell => {
+                if(BUILDINGS[cell.type]) {
+                    let st = getUpgradeStats(cell.type, cell.level);
+                    population += st.pop;
+                    bonusMod += st.mod;
+                    costMod += st.costmod;
+                }
+            });
+            
+            document.getElementById('coin-amount').textContent = Math.floor(empireState.coins);
+            document.getElementById('population-amount').textContent = population;
+            document.getElementById('mult-display').textContent = '+' + Math.floor(bonusMod * 100) + '%';
+            document.getElementById('overlay-mod').textContent = (1.0 + bonusMod).toFixed(2) + 'x';
+            
+            let actualCostMod = Math.max(0.2, 1.0 - costMod);
+            document.getElementById('overlay-cost').textContent = actualCostMod.toFixed(2) + 'x';
+        }
+
+        function loadSave() {
+            let key = 'empireSave3D';
+            if (!profileData.profiles[currentUser][key]) profileData.profiles[currentUser][key] = { coins: 1500, grid: {} };
+            empireState = profileData.profiles[currentUser][key];
+            if(!empireState.grid) empireState.grid = {};
+            if(empireState.coins === undefined) empireState.coins = 1500;
+        }
+        function saveGame() {
+            profileData.profiles[currentUser]['empireSave3D'] = empireState;
+            localStorage.setItem('typeflow_profiles', JSON.stringify(profileData));
+        }
+
+        loadSave();
+
+        // --- 3. THREE.JS INITIALIZATION ---
+        let cycleTime = 12; 
+        const cycleSpeed = 0.04; 
+        const daySkyColor = new THREE.Color(0x87CEEB);
+        const nightSkyColor = new THREE.Color(0x0f172a);
+        
+        const globalWindowMat = new THREE.MeshStandardMaterial({ color: 0xffffaa, emissive: 0xffffaa, emissiveIntensity: 0.0 });
+        const globalLandmarkMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xec4899, emissiveIntensity: 0.0 });
+
+        const container = document.getElementById('city-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(scene.background, 50, 300);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 1000);
+        camera.position.set(0, 100, 120);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.1; controls.minDistance = 20; controls.maxDistance = 250;
+        controls.target.set(0, 0, 0);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(50, 100, 50); dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -150; dirLight.shadow.camera.right = 150;
+        dirLight.shadow.camera.top = 150; dirLight.shadow.camera.bottom = -150;
+        scene.add(dirLight);
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            savedTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            root.setAttribute('data-theme', savedTheme);
+            localStorage.setItem('theme', savedTheme);
+            document.getElementById('theme-toggle').querySelector('i').className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        });
+
+        // The Ground
+        const groundGeo = new THREE.PlaneGeometry(GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 1.0 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+        scene.add(ground);
+
+        const gridHelper = new THREE.GridHelper(GRID_SIZE * CELL_SIZE, GRID_SIZE, 0x000000, 0x000000);
+        gridHelper.material.opacity = 0.1; gridHelper.material.transparent = true; gridHelper.position.y = 0.1;
+        scene.add(gridHelper);
+
+        const ghostMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, opacity: 0.4, transparent: true });
+        const ghostMesh = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.5, 9.9), ghostMat);
+        ghostMesh.position.y = 0.3;
+        scene.add(ghostMesh);
+
+        // --- 4. PROCEDURAL BUILDING GENERATORS ---
+        let buildingMeshes = new Map(); 
+
+        function addCars(group, axis) {
+            if (Math.random() > 0.3) {
+                const carColors = [0xef4444, 0x3b82f6, 0xffffff, 0xf59e0b];
+                const cMat = new THREE.MeshStandardMaterial({ color: carColors[Math.floor(Math.random()*carColors.length)] });
+                const carGeo = axis === 'z' ? new THREE.BoxGeometry(1.5, 1, 3) : new THREE.BoxGeometry(3, 1, 1.5);
+                const car = new THREE.Mesh(carGeo, cMat);
+
+                let lane = Math.random() > 0.5 ? 1 : -1;
+                if (axis === 'z') {
+                    car.position.set(lane * 2.5, 0.65, (Math.random()-0.5)*8);
+                    car.userData = { speed: (Math.random() * 4 + 3) * lane, dir: lane, axis: 'z' };
+                } else {
+                    car.position.set((Math.random()-0.5)*8, 0.65, lane * 2.5);
+                    car.userData = { speed: (Math.random() * 4 + 3) * lane * -1, dir: lane, axis: 'x' };
+                }
+                group.add(car);
+                group.userData.isRoad = true;
+            }
+        }
+
+        function buildRoadGeometry(n, s, e, w) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0x374151 });
+            const plane = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), mat);
+            plane.rotation.x = -Math.PI/2; plane.position.y = 0.15;
+            group.add(plane);
+            
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+            let isStraightNS = (n||s) && !e && !w; let isStraightEW = (e||w) && !n && !s;
+            let noNeighbors = !n && !s && !e && !w;
+            
+            if (isStraightNS || noNeighbors) {
+                const line = new THREE.Mesh(new THREE.PlaneGeometry(1, 10), lineMat);
+                line.rotation.x = -Math.PI/2; line.position.y = 0.16; group.add(line);
+                addCars(group, 'z');
+            } else if (isStraightEW) {
+                const line = new THREE.Mesh(new THREE.PlaneGeometry(10, 1), lineMat);
+                line.rotation.x = -Math.PI/2; line.position.y = 0.16; group.add(line);
+                addCars(group, 'x');
+            } else {
+                 const center = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lineMat);
+                 center.rotation.x = -Math.PI/2; center.position.y = 0.16; group.add(center);
+                 if (n) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(1, 5), lineMat); ln.rotation.x = -Math.PI/2; ln.position.set(0, 0.16, -2.5); group.add(ln); }
+                 if (s) { const ls = new THREE.Mesh(new THREE.PlaneGeometry(1, 5), lineMat); ls.rotation.x = -Math.PI/2; ls.position.set(0, 0.16, 2.5); group.add(ls); }
+                 if (e) { const le = new THREE.Mesh(new THREE.PlaneGeometry(5, 1), lineMat); le.rotation.x = -Math.PI/2; le.position.set(2.5, 0.16, 0); group.add(le); }
+                 if (w) { const lw = new THREE.Mesh(new THREE.PlaneGeometry(5, 1), lineMat); lw.rotation.x = -Math.PI/2; lw.position.set(-2.5, 0.16, 0); group.add(lw); }
+                 group.userData.isRoad = true;
+            }
+            return group;
+        }
+
+        function buildParametricMesh(type, level) {
+            const group = new THREE.Group();
+            if (type === 'road') return buildRoadGeometry(false,false,false,false);
+            
+            const b = BUILDINGS[type];
+            if(!b || !b.viz) return group;
+            const viz = b.viz;
+            
+            let lvlScale = 1 + (level - 1) * 0.15;
+            let w = viz.w, d = viz.d, h = viz.h * lvlScale;
+            
+            if (h > 0) {
+                let mat = new THREE.MeshStandardMaterial({ color: viz.color, roughness: 0.8 });
+                let box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                box.position.y = h/2;
+                box.castShadow = true; box.receiveShadow = true;
+                group.add(box);
+            }
+
+            if (viz.roof) {
+                let rmat = new THREE.MeshStandardMaterial({ color: viz.roof, roughness: 0.9 });
+                let roofGeo = new THREE.ConeGeometry((w+d)/2.3, h/1.5, 4);
+                let roof = new THREE.Mesh(roofGeo, rmat);
+                roof.rotation.y = Math.PI/4; roof.position.y = h + (h/1.5)/2;
+                roof.castShadow = true; group.add(roof);
+            }
+            
+            if (viz.glass) {
+                const winGeo = new THREE.PlaneGeometry(1, 1);
+                for(let y_pos=2; y_pos<h; y_pos+=2) {
+                    for(let x=-w/2+1; x<=w/2-1; x+=2) {
+                        let w1 = new THREE.Mesh(winGeo, globalWindowMat); w1.position.set(x, y_pos, d/2 + 0.01); group.add(w1);
+                        let w2 = new THREE.Mesh(winGeo, globalWindowMat); w2.position.set(x, y_pos, -d/2 - 0.01); w2.rotation.y = Math.PI; group.add(w2);
+                    }
+                }
+            }
+
+            if (viz.chimneys) {
+                const cMat = new THREE.MeshStandardMaterial({ color: '#4b5563' });
+                const cGeo = new THREE.CylinderGeometry(0.8, 1.2, h/2, 8);
+                for(let i=0; i<viz.chimneys; i++) {
+                    let cy = new THREE.Mesh(cGeo, cMat);
+                    cy.position.set((Math.random()-0.5)*w*0.6, h + h/4, (Math.random()-0.5)*d*0.6);
+                    cy.castShadow = true; group.add(cy);
+                }
+            }
+
+            if (viz.sign) {
+                const signMat = new THREE.MeshStandardMaterial({ color: '#ea580c' });
+                const sign = new THREE.Mesh(new THREE.BoxGeometry(w*0.8, 1.5, 1), signMat);
+                sign.position.set(0, h+0.75, d/2-1); group.add(sign);
+            }
+
+            if (viz.trees) {
+                const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f' });
+                const leavesMat = new THREE.MeshStandardMaterial({ color: '#16a34a' });
+                for(let i=0; i<Math.min(10, Math.floor(viz.trees * level)); i++) {
+                    let tree = new THREE.Group();
+                    let trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1), trunkMat); trunk.position.y = 0.5;
+                    let leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2, 5), leavesMat); leaves.position.y = 2; leaves.castShadow = true;
+                    tree.add(trunk); tree.add(leaves);
+                    tree.position.set((Math.random()-0.5)*w*0.8, 0, (Math.random()-0.5)*d*0.8);
+                    group.add(tree);
+                }
+            }
+
+            if (viz.pillars) {
+                const pMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0' });
+                for(let x=-w/2+1; x<=w/2-1; x+=w/3) {
+                    let p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, h), pMat);
+                    p.position.set(x, h/2, d/2 + 1); p.castShadow = true; group.add(p);
+                }
+            }
+
+            if (viz.pyramid) {
+                 const pyrMat = new THREE.MeshStandardMaterial({ color: '#94a3b8' });
+                 const pyr = new THREE.Mesh(new THREE.CylinderGeometry(0, w/1.2, h*1.5, 4), pyrMat);
+                 pyr.position.y = h; pyr.rotation.y = Math.PI/4; pyr.castShadow = true; group.add(pyr);
+            }
+
+            if (viz.orb) {
+                 const orb = new THREE.Mesh(new THREE.SphereGeometry(w/2, 16, 16), globalLandmarkMat);
+                 orb.position.y = h + w/2 + 1; group.add(orb);
+            }
+            if (viz.cross) {
+                const crMat = new THREE.MeshStandardMaterial({ color: '#ef4444' });
+                const cr1 = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 0.5), crMat); cr1.position.set(0, h+1.5, d/2); group.add(cr1);
+                const cr2 = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 0.5), crMat); cr2.position.set(0, h+1.5, d/2); group.add(cr2);
+            }
+            if (viz.ring) {
+                 const rMat = new THREE.MeshStandardMaterial({ color: '#f8fafc' });
+                 const ring = new THREE.Mesh(new THREE.TorusGeometry(w/2+1, 1, 8, 24), rMat);
+                 ring.rotation.x = Math.PI/2; ring.position.y = h; box.castShadow = true; group.add(ring);
+            }
+
+            return group;
+        }
+
+        function updateRoadNetwork() {
+            let roadsToUpdate = [];
+            Object.keys(empireState.grid).forEach(key => {
+                if (empireState.grid[key].type === 'road') roadsToUpdate.push(key);
+            });
+            roadsToUpdate.forEach(key => {
+                let [gx, gz] = key.split(',').map(Number);
+                let n = empireState.grid[`${gx},${gz-1}`]?.type === 'road';
+                let s = empireState.grid[`${gx},${gz+1}`]?.type === 'road';
+                let e = empireState.grid[`${gx+1},${gz}`]?.type === 'road';
+                let w = empireState.grid[`${gx-1},${gz}`]?.type === 'road';
+                
+                let oldMesh = buildingMeshes.get(key);
+                if (oldMesh) scene.remove(oldMesh);
+                
+                let newMesh = buildRoadGeometry(n, s, e, w);
+                let worldX = (gx - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                let worldZ = (gz - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                newMesh.position.set(worldX, 0, worldZ);
+                scene.add(newMesh);
+                buildingMeshes.set(key, newMesh);
+            });
+        }
+
+        let animatingBuildings = []; 
+
+        function placeBuilding(gx, gz, type, level=1, animateBuild=true) {
+            let key = `${gx},${gz}`;
+            if (buildingMeshes.has(key)) {
+                let oldMesh = buildingMeshes.get(key);
+                scene.remove(oldMesh);
+                buildingMeshes.delete(key);
+            }
+
+            if (type !== 'empty') {
+                let mesh = buildParametricMesh(type, level);
+                let worldX = (gx - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                let worldZ = (gz - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                mesh.position.set(worldX, 0, worldZ);
+                scene.add(mesh);
+                buildingMeshes.set(key, mesh);
+
+                if (animateBuild && type !== 'road') {
+                    mesh.scale.set(1, 0.01, 1);
+                    animatingBuildings.push({ mesh: mesh, targetScale: 1.0 });
+                }
+            }
+        }
+
+        function initSavedMap() {
+            // Re-render HUD
+            renderHUD();
+            
+            Object.keys(empireState.grid).forEach(coord => {
+                let cell = empireState.grid[coord];
+                let [gx, gz] = coord.split(',').map(Number);
+                // Backward compatibility safety check
+                if(typeof cell.level === 'undefined') cell.level = 1;
+                placeBuilding(gx, gz, cell.type, cell.level, false);
+            });
+            updateRoadNetwork();
+            calculateStats();
+        }
+
+        // --- 5. INTERACTION (Raycaster) ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+        let activeUpgradeKey = null;
+        
+        container.addEventListener('pointerdown', (e) => {
+            pointerDownPos.x = e.clientX;
+            pointerDownPos.y = e.clientY;
+        });
+
+        container.addEventListener('pointermove', (event) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(ground);
+            
+            if (intersects.length > 0) {
+                ghostMesh.visible = true;
+                let pt = intersects[0].point;
+                let gx = Math.floor(pt.x / CELL_SIZE + GRID_SIZE/2);
+                let gz = Math.floor(pt.z / CELL_SIZE + GRID_SIZE/2);
+
+                if (gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE) {
+                    let worldX = (gx - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                    let worldZ = (gz - GRID_SIZE/2 + 0.5) * CELL_SIZE;
+                    ghostMesh.position.set(worldX, 0.3, worldZ);
+                    
+                    let key = `${gx},${gz}`;
+                    if (empireState.grid[key]) {
+                        // Occupied cell
+                        ghostMesh.material.color.setHex(currentBrush==='empty' ? 0xffbb00 : 0x00aaff); // blue denotes select/upgrade
+                    } else {
+                        // Empty cell
+                        ghostMesh.material.color.setHex(currentBrush==='empty' ? 0xff0000 : 0x00ff00);
+                    }
+                }
+            } else {
+                ghostMesh.visible = false;
+            }
+        });
+
+        container.addEventListener('pointerup', (event) => {
+            if (event.button !== 0) return; 
+            
+            let dist = Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y);
+            if (dist > 5) return;
+            
+            const intersects = raycaster.intersectObject(ground);
+
+            if (intersects.length > 0) {
+                let pt = intersects[0].point;
+                let gx = Math.floor(pt.x / CELL_SIZE + GRID_SIZE/2);
+                let gz = Math.floor(pt.z / CELL_SIZE + GRID_SIZE/2);
+
+                if (gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE) {
+                    let key = `${gx},${gz}`;
+                    
+                    if (empireState.grid[key]) {
+                        // Cell OCCUPIED - Trigger upgrade modal or Demolish
+                        if (currentBrush === 'empty') {
+                            // Instant demolish
+                            delete empireState.grid[key];
+                            placeBuilding(gx, gz, 'empty');
+                            saveGame(); calculateStats(); updateRoadNetwork();
+                            document.getElementById('upgrade-modal').style.display = 'none';
+                        } else {
+                            // Open Upgrade Modal
+                            let cell = empireState.grid[key];
+                            if(cell.type === 'road') return; // no upgrading roads
+                            let b = BUILDINGS[cell.type];
+                            if(!b) return;
+                            
+                            activeUpgradeKey = key;
+                            let modal = document.getElementById('upgrade-modal');
+                            modal.style.display = 'block';
+                            document.getElementById('upg-title').textContent = `${b.name} Lv ${cell.level}`;
+                            
+                            if (cell.level >= 5) {
+                                document.getElementById('upg-desc').textContent = "Maximum Level Reached.";
+                                document.getElementById('upg-cost-wrap').style.display = 'none';
+                                document.getElementById('upg-btn').style.display = 'none';
+                            } else {
+                                let st = getUpgradeStats(cell.type, cell.level);
+                                document.getElementById('upg-desc').textContent = `Next Level gives 1.5x stats.`;
+                                document.getElementById('upg-cost-wrap').style.display = 'block';
+                                document.getElementById('upg-btn').style.display = 'block';
+                                document.getElementById('upg-cost').textContent = st.cost;
+                                
+                                document.getElementById('upg-btn').onclick = () => {
+                                    if(empireState.coins >= st.cost) {
+                                        empireState.coins -= st.cost;
+                                        cell.level++;
+                                        placeBuilding(gx, gz, cell.type, cell.level);
+                                        saveGame(); calculateStats();
+                                        createRewardPop(`-${st.cost}`, window.innerWidth/2, window.innerHeight/2, '#ef4444');
+                                        modal.style.display = 'none';
+                                    }
+                                };
+                            }
+                            // Global Demolish via Upgrade
+                            document.getElementById('upg-dem-btn').onclick = () => {
+                                delete empireState.grid[activeUpgradeKey];
+                                let [ax, az] = activeUpgradeKey.split(',').map(Number);
+                                placeBuilding(ax, az, 'empty');
+                                saveGame(); calculateStats(); updateRoadNetwork();
+                                modal.style.display = 'none';
+                            };
+                            document.getElementById('upg-cancel').onclick = () => { modal.style.display = 'none'; };
+                        }
+                    } else {
+                        // Cell EMPTY - Try Place
+                        document.getElementById('upgrade-modal').style.display = 'none';
+                        if (currentBrush !== 'empty' && BUILDINGS[currentBrush]) {
+                            let actualCostMod = Math.max(0.2, 1.0 - costMod);
+                            let cost = Math.floor(BUILDINGS[currentBrush].cost * actualCostMod);
+                            
+                            if (empireState.coins >= cost) {
+                                empireState.coins -= cost;
+                                empireState.grid[key] = { type: currentBrush, level: 1 };
+                                placeBuilding(gx, gz, currentBrush, 1);
+                                saveGame(); calculateStats(); updateRoadNetwork();
+                                createRewardPop(`-${cost}`, event.clientX, event.clientY, '#ef4444');
+                            }
+                        }
+                    }
+                }
+            } else {
+                document.getElementById('upgrade-modal').style.display = 'none';
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            renderer.setSize(width, height);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+        });
+
+        // Loop & Passive income
+        const clock = new THREE.Clock();
+        // Create an array mapping for all keys instead of hardcoding 3
+        let globalPassiveTimer = 0; 
+
+        function triggerPassiveIncomes() {
+            let earned = 0;
+            const rect = renderer.domElement.getBoundingClientRect();
+            
+            Object.keys(empireState.grid).forEach(key => {
+                let cell = empireState.grid[key];
+                let b = BUILDINGS[cell.type];
+                if(b && b.pSec && b.pAmt) {
+                    // Check if it should trigger this second
+                    if (Math.floor(globalPassiveTimer) % b.pSec === 0) {
+                        let st = getUpgradeStats(cell.type, cell.level);
+                        let amount = st.pAmt;
+                        if(amount > 0) {
+                            earned += amount;
+                            let mesh = buildingMeshes.get(key);
+                            if (mesh) {
+                                var vector = new THREE.Vector3();
+                                vector.setFromMatrixPosition(mesh.matrixWorld);
+                                vector.y += 10; vector.project(camera);
+                                if (vector.z < 1.0 && vector.z > -1.0) {
+                                    let scrX = ( vector.x * 0.5 + 0.5 ) * rect.width + rect.left;
+                                    let scrY = ( -(vector.y * 0.5) + 0.5 ) * rect.height + rect.top;
+                                    createRewardPop(`+${amount}`, scrX, scrY, b.viz.color || '#fde047');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (earned > 0) {
+                empireState.coins += earned;
+                saveGame(); calculateStats();
+            }
+        }
+
+        let _lastInt = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            let delta = clock.getDelta();
+
+            // Unified Passive Income System
+            globalPassiveTimer += delta;
+            let currentInt = Math.floor(globalPassiveTimer);
+            if (currentInt > _lastInt) {
+                _lastInt = currentInt;
+                triggerPassiveIncomes();
+            }
+
+            // Day / Night update
+            cycleTime += delta * cycleSpeed;
+            if (cycleTime >= 24) cycleTime -= 24;
+            
+            let sunAngle = ((cycleTime - 6) / 24) * Math.PI * 2;
+            let sunlightIntensity = Math.max(0, Math.sin(sunAngle));
+            
+            dirLight.intensity = sunlightIntensity;
+            dirLight.position.set(Math.cos(sunAngle) * 100, Math.max(10, Math.sin(sunAngle) * 100), 50);
+            
+            let isNightFloat = 1.0 - Math.min(1.0, Math.max(0.0, sunlightIntensity * 2.5));
+            ambientLight.intensity = 0.3 + (1.0 - isNightFloat) * 0.3;
+            
+            scene.background.lerpColors(daySkyColor, nightSkyColor, isNightFloat);
+            scene.fog.color.copy(scene.background);
+
+            globalWindowMat.emissiveIntensity = isNightFloat * 1.5;
+            globalLandmarkMat.emissiveIntensity = 0.5 + isNightFloat * 1.5;
+
+            // Animate building growth
+            for(let i=animatingBuildings.length-1; i>=0; i--) {
+                let b = animatingBuildings[i];
+                b.mesh.scale.y += delta * 4;
+                if(b.mesh.scale.y >= b.targetScale) {
+                    b.mesh.scale.y = b.targetScale;
+                    animatingBuildings.splice(i, 1);
+                }
+            }
+            // Rotate landmarks slightly and animate cars
+            buildingMeshes.forEach(mesh => {
+                if(mesh.children.length >= 3 && mesh.children[1].geometry && mesh.children[1].geometry.type === 'CylinderGeometry') {
+                    mesh.children[1].rotation.y += delta * 0.5;
+                }
+                if(mesh.userData.isRoad) {
+                    mesh.children.forEach(c => {
+                        if(c.userData.speed) {
+                            if (c.userData.axis === 'z') {
+                                c.position.z += c.userData.speed * delta;
+                                if(c.position.z > 5) c.position.z = -5;
+                                if(c.position.z < -5) c.position.z = 5;
+                            } else {
+                                c.position.x += c.userData.speed * delta;
+                                if(c.position.x > 5) c.position.x = -5;
+                                if(c.position.x < -5) c.position.x = 5;
+                            }
+                        }
+                    });
+                }
+            });
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- 6. TYPING MECHANICS ---
+        
+        let targetBlueprint = "";
+        let typedBlueprint = "";
+        let startTime = 0;
+        const blueprintHtml = document.getElementById('typing-blueprint');
+        const input = document.getElementById('hidden-input');
+        const comboDisplay = document.getElementById('combo-display');
+
+        function getNextWords(count = 5) {
+            if (!empireState.unusedWords || empireState.unusedWords.length < count) {
+                let copy = [...wordList];
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                empireState.unusedWords = copy;
+                saveGame();
+            }
+            let words = empireState.unusedWords.splice(0, count);
+            saveGame();
+            return words.join(" ");
+        }
+
+        function createRewardPop(text, x, y, color='#f59e0b') {
+            const div = document.createElement('div');
+            div.className = 'reward-popup';
+            div.textContent = text;
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+            div.style.color = color;
+            document.body.appendChild(div);
+            setTimeout(()=> div.remove(), 1500);
+        }
+
+        function nextBlueprint() {
+            targetBlueprint = getNextWords(1);
+            typedBlueprint = "";
+            input.value = "";
+            startTime = 0;
+            renderBlueprint();
+        }
+
+        function renderBlueprint() {
+            let html = '';
+            for(let i=0; i<targetBlueprint.length; i++){
+                let cls = 'typing-char';
+                if(i < typedBlueprint.length) {
+                    cls += targetBlueprint[i] === typedBlueprint[i] ? ' correct' : ' error';
+                } else if(i === typedBlueprint.length) {
+                    cls += ' current';
+                }
+                html += `<span class="${cls}">${targetBlueprint[i]}</span>`;
+            }
+            blueprintHtml.innerHTML = html;
+        }
+
+        // Maintain focus on typing area seamlessly
+        document.addEventListener('keydown', (e) => {
+            if(e.key.length === 1 || e.key === 'Backspace') input.focus();
+        });
+        document.getElementById('typing-area').addEventListener('click', () => input.focus());
+
+        input.addEventListener('input', (e) => {
+            if(startTime === 0) startTime = performance.now();
+            typedBlueprint = e.target.value;
+            
+            if(typedBlueprint.length >= targetBlueprint.length) {
+                let errors = 0;
+                for(let i=0; i<targetBlueprint.length; i++){
+                    if(targetBlueprint[i] !== typedBlueprint[i]) errors++;
+                }
+                
+                let timeMin = (performance.now() - startTime) / 60000;
+                let grossWpm = (targetBlueprint.length / 5) / timeMin;
+                let netWpm = Math.max(0, grossWpm - (errors/timeMin));
+                
+                document.getElementById('wpm-display').textContent = Math.floor(netWpm);
+
+                let speedFactor = Math.min(1.0, netWpm / 80); 
+                let accuracyFactor = Math.max(0, 1 - (errors / targetBlueprint.length));
+                
+                let rawReward = 20 * speedFactor * accuracyFactor;
+                if (errors === 0) rawReward += 5; 
+                
+                if (errors === 0 && netWpm > 40) {
+                    streak++;
+                    comboMult = Math.min(3.0, 1.0 + (streak * 0.1));
+                    comboDisplay.classList.add('pop');
+                    setTimeout(()=>comboDisplay.classList.remove('pop'), 150);
+                } else if (errors > 0 || netWpm < 20) {
+                    streak = 0;
+                    comboMult = 1.0;
+                }
+                comboDisplay.textContent = `x${comboMult.toFixed(1)}`;
+
+                let totalEarned = Math.min(25, Math.floor(rawReward * comboMult * (1.0 + bonusMod)));
+                
+                if(totalEarned > 0) {
+                    empireState.coins += totalEarned;
+                    saveGame();
+                    calculateStats();
+                    const rect = document.getElementById('typing-area').getBoundingClientRect();
+                    createRewardPop(`+${totalEarned} Coins`, window.innerWidth/2 - 50, rect.top - 20);
+                }
+                
+                setTimeout(nextBlueprint, 100);
+            }
+            renderBlueprint();
+        });
+
+        // Startup
+        initSavedMap();
+        nextBlueprint();
+        animate();
+    </script>
+</body>
+</html>

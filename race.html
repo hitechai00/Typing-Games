@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Type Race - TypeFlow</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .race-container {
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .race-track-container {
+            background: var(--container-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+            margin-bottom: 10px;
+        }
+
+        .track {
+            position: relative;
+            height: 40px;
+            background: var(--btn-bg);
+            border-radius: 20px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+        }
+
+        .track:last-child {
+            margin-bottom: 0;
+        }
+
+        .track-bg {
+            position: absolute;
+            top: 0; left: 0; height: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            width: 100%;
+        }
+
+        .progress-fill {
+            position: absolute;
+            top: 0; left: 0; height: 100%;
+            border-radius: 20px;
+            transition: width 0.1s linear;
+        }
+
+        .current-progress {
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+            width: 0%;
+        }
+
+        .best-progress {
+            background: linear-gradient(90deg, #10b981, #34d399);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+            width: 0%;
+            opacity: 0.8;
+        }
+
+        .runner-icon {
+            position: absolute;
+            right: 15px;
+            color: #fff;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.1rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .track-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .text-display-box {
+            font-family: 'Fira Code', monospace;
+            font-size: 1.4rem;
+            line-height: 1.8;
+            color: var(--text-faded);
+            background: var(--container-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+            position: relative;
+            user-select: none;
+        }
+
+        .text-display-box span {
+            display: inline-block;
+            transition: color 0.1s;
+            white-space: pre;
+        }
+
+        .text-display-box .correct { color: var(--correct-color); text-shadow: 0 0 5px rgba(16, 185, 129, 0.3); }
+        .text-display-box .incorrect { color: var(--incorrect-color); background: var(--incorrect-bg); border-radius: 3px; }
+        .text-display-box .current { color: var(--text-primary); border-bottom: 2px solid var(--primary-color); }
+        
+        .live-stats {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .live-stat {
+            background: var(--btn-bg);
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--primary-color);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .live-stat span.label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 2px;
+        }
+
+        .hidden-input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .result-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .result-modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .result-card {
+            background: var(--container-bg);
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .result-modal.active .result-card {
+            transform: scale(1);
+        }
+
+        .result-card h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+        }
+
+        .result-grid-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-item {
+            background: var(--btn-bg);
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .stat-item.highlight {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid var(--primary-color);
+        }
+
+        .improvement-positive { color: var(--correct-color); font-size: 0.85rem; font-weight: bold; margin-left: 5px; }
+        .improvement-negative { color: var(--incorrect-color); font-size: 0.85rem; font-weight: bold; margin-left: 5px; }
+        
+        .action-btns {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .start-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+        }
+
+        .ghost-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--correct-color);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <a href="index.html" style="text-decoration: none; color: var(--primary-color);">
+                    <i class="fas fa-keyboard"></i> TypeFlow
+                </a>
+                <a href="games.html" class="practice-btn" style="margin-left: 20px;">
+                    <i class="fas fa-arrow-left"></i> Back to Games
+                </a>
+            </div>
+            <div class="header-right">
+                <div class="ghost-badge" id="best-wpm-badge">
+                    <i class="fas fa-ghost"></i> Best: <span id="header-best-wpm">--</span> WPM
+                </div>
+            </div>
+        </header>
+
+        <div class="race-container">
+            <div style="text-align: center; margin-bottom: 10px;">
+                <h1 style="font-size: 2.5rem; margin-bottom: 10px;">Type Race Runner</h1>
+                <p style="color: var(--text-secondary);">Race against your previous best time! Start typing to begin.</p>
+            </div>
+
+            <!-- Race Tracks -->
+            <div class="race-track-container">
+                <div class="track-labels">
+                    <span>Current Run <span id="live-wpm" style="color: var(--primary-color); margin-left:10px;">0 WPM</span></span>
+                    <i class="fas fa-flag-checkered"></i>
+                </div>
+                <div class="track">
+                    <div class="progress-fill current-progress" id="current-progress"><i class="fas fa-running runner-icon"></i></div>
+                </div>
+
+                <div class="track-labels" style="margin-top: 15px;">
+                    <span>Personal Best <span id="best-wpm-label" style="color: var(--correct-color); margin-left:10px;">-- WPM</span></span>
+                    <i class="fas fa-flag-checkered"></i>
+                </div>
+                <div class="track">
+                    <div class="progress-fill best-progress" id="best-progress"><i class="fas fa-ghost runner-icon"></i></div>
+                </div>
+            </div>
+
+            <div class="live-stats">
+                <div class="live-stat">
+                    <span class="label">Time</span>
+                    <span id="live-time">0.0s</span>
+                </div>
+                <div class="live-stat">
+                    <span class="label">Accuracy</span>
+                    <span id="live-accuracy">100%</span>
+                </div>
+                <button id="restart-btn" class="icon-btn" style="width: 50px; height: 50px;">
+                    <i class="fas fa-redo"></i>
+                </button>
+            </div>
+
+            <!-- Text Display -->
+            <div class="text-display-box" id="text-display">
+                <!-- Text populated by JS -->
+            </div>
+            <input type="text" class="hidden-input" id="type-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div class="result-modal" id="result-modal">
+        <div class="result-card">
+            <h2 id="result-title">Race Finished!</h2>
+            
+            <div class="result-grid-stats">
+                <div class="stat-item highlight">
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">Speed</div>
+                    <div style="font-size: 2rem; font-weight: 700; color: var(--primary-color);">
+                        <span id="res-wpm">0</span> <span style="font-size: 1rem;">WPM</span>
+                    </div>
+                    <div id="wpm-diff"></div>
+                </div>
+                <div class="stat-item">
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">Accuracy</div>
+                    <div style="font-size: 2rem; font-weight: 700; color: var(--text-primary);">
+                        <span id="res-acc">0</span><span style="font-size: 1rem;">%</span>
+                    </div>
+                    <div id="acc-diff"></div>
+                </div>
+                <div class="stat-item">
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">Time</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary);">
+                        <span id="res-time">0</span>s
+                    </div>
+                    <div id="time-diff"></div>
+                </div>
+                <div class="stat-item">
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">Mistakes</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--incorrect-color);">
+                        <span id="res-mistakes">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-btns">
+                <button class="start-btn" id="play-again-btn"><i class="fas fa-play" style="margin-right: 8px;"></i> Race Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const PARAGRAPHS = [
+            "The quick brown fox jumps over the lazy dog. Programming is the process of creating a set of instructions that tell a computer how to perform a task.",
+            "Technology is best when it brings people together. It is not a faith in technology. It is faith in people. The advance of technology is based on making it fit in so that you don't really even notice it, so it's part of everyday life.",
+            "Success is not final, failure is not fatal: it is the courage to continue that counts. The only limit to our realization of tomorrow will be our doubts of today.",
+            "Design is not just what it looks like and feels like. Design is how it works. Innovation distinguishes between a leader and a follower.",
+            "In computing, a keyboard is a typewriter-style device which uses an arrangement of buttons or keys to act as mechanical levers or electronic switches. Replacing early punched cards.",
+            "A software engineer is a person who applies the principles of software engineering to the design, development, maintenance, testing, and evaluation of computer software."
+        ];
+
+        const textDisplay = document.getElementById('text-display');
+        const typeInput = document.getElementById('type-input');
+        const currentProgress = document.getElementById('current-progress');
+        const bestProgress = document.getElementById('best-progress');
+        const liveWpm = document.getElementById('live-wpm');
+        const liveTime = document.getElementById('live-time');
+        const liveAccuracy = document.getElementById('live-accuracy');
+        const resultModal = document.getElementById('result-modal');
+        const restartBtn = document.getElementById('restart-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        
+        let targetText = "";
+        let chars = [];
+        let currentIndex = 0;
+        let mistakes = 0;
+        let totalTyped = 0;
+        
+        let isStarted = false;
+        let isFinished = false;
+        let startTime = 0;
+        let timerInterval = null;
+        let ghostInterval = null;
+        let animationFrame = null;
+
+        // Load best stats
+        const SAVE_KEY = 'typeflow_race_best';
+        let bestStats = JSON.parse(localStorage.getItem(SAVE_KEY)) || { wpm: 0, accuracy: 0, time: 0 };
+        
+        function updateBestUI() {
+            if (bestStats.wpm > 0) {
+                document.getElementById('header-best-wpm').innerText = bestStats.wpm;
+                document.getElementById('best-wpm-label').innerText = bestStats.wpm + ' WPM (' + bestStats.time + 's)';
+            } else {
+                document.getElementById('header-best-wpm').innerText = '--';
+                document.getElementById('best-wpm-label').innerText = 'No Previous Best';
+            }
+        }
+
+        function initGame() {
+            targetText = PARAGRAPHS[Math.floor(Math.random() * PARAGRAPHS.length)];
+            textDisplay.innerHTML = '';
+            chars = [];
+            
+            for (let i = 0; i < targetText.length; i++) {
+                const span = document.createElement('span');
+                span.textContent = targetText[i];
+                textDisplay.appendChild(span);
+                chars.push(span);
+            }
+            
+            currentIndex = 0;
+            mistakes = 0;
+            totalTyped = 0;
+            isStarted = false;
+            isFinished = false;
+            
+            currentProgress.style.width = '0%';
+            bestProgress.style.width = '0%';
+            liveWpm.innerText = '0 WPM';
+            liveTime.innerText = '0.0s';
+            liveAccuracy.innerText = '100%';
+            
+            chars[0].classList.add('current');
+            
+            clearInterval(timerInterval);
+            clearInterval(ghostInterval);
+            cancelAnimationFrame(animationFrame);
+            
+            typeInput.value = '';
+            typeInput.focus();
+            
+            updateBestUI();
+        }
+
+        function startRace() {
+            if (isStarted) return;
+            isStarted = true;
+            startTime = performance.now();
+            
+            // Start UI Updates
+            timerInterval = setInterval(updateLiveStats, 100);
+            
+            // Start Ghost Runner if we have a best time
+            if (bestStats.time > 0) {
+                runGhost();
+            }
+        }
+
+        function runGhost() {
+            const bestDurationMs = bestStats.time * 1000;
+            
+            function step() {
+                if(isFinished) return;
+                const elapsed = performance.now() - startTime;
+                let progress = (elapsed / bestDurationMs) * 100;
+                if (progress > 100) progress = 100;
+                
+                bestProgress.style.width = progress + '%';
+                
+                if (progress < 100) {
+                    animationFrame = requestAnimationFrame(step);
+                }
+            }
+            animationFrame = requestAnimationFrame(step);
+        }
+
+        function updateLiveStats() {
+            if (!isStarted || isFinished) return;
+            
+            const elapsed = (performance.now() - startTime) / 1000;
+            liveTime.innerText = elapsed.toFixed(1) + 's';
+            
+            const minutes = elapsed / 60;
+            const words = totalTyped / 5;
+            const currentWpm = minutes > 0 ? Math.round(words / minutes) : 0;
+            
+            liveWpm.innerText = currentWpm + ' WPM';
+            
+            const accuracy = totalTyped > 0 ? Math.round(((totalTyped - mistakes) / totalTyped) * 100) : 100;
+            liveAccuracy.innerText = Math.max(0, accuracy) + '%';
+            
+            // Update current bar
+            const progress = (currentIndex / targetText.length) * 100;
+            currentProgress.style.width = progress + '%';
+        }
+
+        function finishRace() {
+            isFinished = true;
+            clearInterval(timerInterval);
+            cancelAnimationFrame(animationFrame);
+            
+            const elapsed = (performance.now() - startTime) / 1000;
+            const words = targetText.length / 5;
+            const finalWpm = Math.round(words / (elapsed / 60));
+            const finalAccuracy = Math.max(0, Math.round(((targetText.length - mistakes) / targetText.length) * 100));
+            const finalTime = elapsed.toFixed(1);
+            
+            currentProgress.style.width = '100%';
+            
+            showResults(finalWpm, finalAccuracy, finalTime, mistakes);
+            
+            // Check best
+            if (finalWpm > bestStats.wpm) {
+                bestStats = {
+                    wpm: finalWpm,
+                    accuracy: finalAccuracy,
+                    time: finalTime
+                };
+                localStorage.setItem(SAVE_KEY, JSON.stringify(bestStats));
+                document.getElementById('result-title').innerText = "🎉 New Personal Best! 🎉";
+            } else {
+                document.getElementById('result-title').innerText = "Race Finished!";
+            }
+        }
+
+        function showResults(wpm, acc, time, mist) {
+            document.getElementById('res-wpm').innerText = wpm;
+            document.getElementById('res-acc').innerText = acc;
+            document.getElementById('res-time').innerText = time;
+            document.getElementById('res-mistakes').innerText = mist;
+
+            // Diffs
+            if (bestStats.wpm > 0) {
+                const wDiff = wpm - bestStats.wpm;
+                document.getElementById('wpm-diff').innerHTML = wDiff >= 0 
+                    ? `<span class="improvement-positive">+${wDiff} from best</span>`
+                    : `<span class="improvement-negative">${wDiff} from best</span>`;
+                    
+                const aDiff = acc - bestStats.accuracy;
+                document.getElementById('acc-diff').innerHTML = aDiff >= 0 
+                    ? `<span class="improvement-positive">+${aDiff}% from best</span>`
+                    : `<span class="improvement-negative">${aDiff}% from best</span>`;
+                    
+                const tDiff = parseFloat(time) - parseFloat(bestStats.time);
+                document.getElementById('time-diff').innerHTML = tDiff <= 0 
+                    ? `<span class="improvement-positive">${tDiff.toFixed(1)}s (faster)</span>`
+                    : `<span class="improvement-negative">+${tDiff.toFixed(1)}s (slower)</span>`;
+            } else {
+                document.getElementById('wpm-diff').innerHTML = '';
+                document.getElementById('acc-diff').innerHTML = '';
+                document.getElementById('time-diff').innerHTML = '';
+            }
+
+            resultModal.classList.add('active');
+        }
+
+        typeInput.addEventListener('input', (e) => {
+            if (isFinished) return;
+            if (!isStarted && typeInput.value.length > 0) startRace();
+            
+            const typed = typeInput.value;
+            
+            // If they deleted or added
+            for (let i = 0; i < chars.length; i++) {
+                chars[i].classList.remove('current');
+                
+                if (i < typed.length) {
+                    if (typed[i] === targetText[i]) {
+                        chars[i].className = 'correct';
+                    } else {
+                        chars[i].className = 'incorrect';
+                        // Keep track of total mistakes made ever
+                        if (i === typed.length - 1 && currentIndex < typed.length) mistakes++;
+                    }
+                } else {
+                    // Not typed yet
+                    chars[i].className = '';
+                }
+            }
+            
+            if (typed.length < chars.length) {
+                chars[typed.length].className = 'current';
+            }
+            
+            // Track total keystrokes forward
+            if (typed.length > currentIndex) {
+                totalTyped++;
+            }
+            
+            currentIndex = typed.length;
+            
+            // Check Finish
+            if (typed === targetText) {
+                finishRace();
+            }
+        });
+
+        // Ensure focus
+        document.addEventListener('click', () => {
+            if(!resultModal.classList.contains('active')) {
+                typeInput.focus();
+            }
+        });
+
+        restartBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            initGame();
+        });
+
+        playAgainBtn.addEventListener('click', () => {
+            resultModal.classList.remove('active');
+            initGame();
+        });
+
+        // Init
+        document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
+        initGame();
+    </script>
+</body>
+</html>
